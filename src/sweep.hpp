@@ -9,6 +9,7 @@ void stencil_sweep(
     const Array& u_in,
     Array& u_out,
     const Stencil& stencil,
+    const std::size_t ndim,
     std::size_t axis = 1,
     std::size_t istart = 0,
     std::size_t jstart = 0,

@@ -1,7 +1,11 @@
+#include "hydro.hpp"
+
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <stdexcept>
+#include "array.hpp"
 #include "common.hpp"
-#include "hydro.hpp"
 
 Real prim_to_cs(const Primitives& w, Real gamma) {
     Real cs_sq = gamma * w.P / w.rho;
@@ -37,4 +41,23 @@ Conservatives prim_to_flux(const Primitives& w, Real gamma) {
     Real fE = (KE + (w.P / (gamma - Real{1})) + w.P) * w.v1;
     Conservatives u{frho, fm1, fm2, fm3, fE};
     return u;
+}
+
+void cons_to_prim_array(const Array& u, Array& w, Real gamma) {
+    if (!has_same_shape(u, w)) {throw std::invalid_argument("u and w must have same shape.")}
+    for (std::size_t i = 0; i < u.get_nx(); i++) {
+        for (std::size_t j = 0; j < u.get_ny(); j++) {
+            for (std::size_t k = 0; k < u.get_nz(); k++) {
+                Primitives wcell = cons_to_prim(
+                        {u(0, i, j, k), u(1, i, j, k), u(2, i, j, k), u(3, i, j, k), u(4, i, j, k)},
+                        gamma
+                );
+                w(0, i, j, k) = wcell.rho;
+                w(1, i, j, k) = wcell.v1;
+                w(2, i, j, k) = wcell.v2;
+                w(3, i, j, k) = wcell.v3;
+                w(4, i, j, k) = wcell.P;
+            }
+        }
+    }
 }

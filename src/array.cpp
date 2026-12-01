@@ -4,57 +4,109 @@
 #include <stdexcept>
 #include "common.hpp"
 
-Array::Array()                                              : nvars(0),  nx(0),  ny(0),  nz(0),  data(0) {}
-Array::Array(size_t n1)                                     : nvars(n1), nx(1),  ny(1),  nz(1),  data(n1) {}
-Array::Array(size_t n1, size_t n2)                          : nvars(n1), nx(n2), ny(1),  nz(1),  data(n1 * n2) {}
-Array::Array(size_t n1, size_t n2, size_t n3)               : nvars(n1), nx(n2), ny(n3), nz(1),  data(n1 * n2 * n3) {}
-Array::Array(size_t n1, size_t n2, size_t n3, size_t n4)    : nvars(n1), nx(n2), ny(n3), nz(n4), data(n1 * n2 * n3 * n4) {}
+// ArrayBase implementation
 
-Real& Array::operator()(std::size_t v) {return data[v];}
-Real& Array::operator()(std::size_t v, std::size_t i) {
-    return data[(v * nx) + i];
-}
-Real& Array::operator()(std::size_t v, std::size_t i, std::size_t j) {
-    return data[(v * nx * ny) + (i * ny) + j];
-}
-Real& Array::operator()(std::size_t v, std::size_t i, std::size_t j, std::size_t k) {
-    return data[(v * nx * ny * nz) + (i * ny * nz) + (j * nz) + k];
-}
+ArrayBase::ArrayBase(std::size_t n1, std::size_t n2, std::size_t n3, std::size_t n4) : nvars(n1), nx(n2), ny(n3), nz(n4) {}
 
-const Real& Array::operator()(std::size_t v) const {return data[v];}
-const Real& Array::operator()(std::size_t v, std::size_t i) const {
-    return data[(v * nx) + i];
-}
-const Real& Array::operator()(std::size_t v, std::size_t i, std::size_t j) const {
-    return data[(v * nx * ny) + (i * ny) + j];
-}
-const Real& Array::operator()(std::size_t v, std::size_t i, std::size_t j, std::size_t k) const {
-    return data[(v * nx * ny * nz) + (i * ny * nz) + (j * nz) + k];
-}
-
-const std::size_t Array::get_nvars() const {return nvars;}
-const std::size_t Array::get_nx() const {return nx;}
-const std::size_t Array::get_ny() const {return ny;}
-const std::size_t Array::get_nz() const {return nz;}
-const std::size_t Array::get_ndim() const {
+std::size_t ArrayBase::get_nvars() const {return nvars;}
+std::size_t ArrayBase::get_nx() const {return nx;}
+std::size_t ArrayBase::get_ny() const {return ny;}
+std::size_t ArrayBase::get_nz() const {return nz;}
+std::size_t ArrayBase::get_ndim() const {
     if (nz > 1) {return 4;}
     if (ny > 1) {return 3;}
     return 2;
 };
 
-bool has_same_shape(const Array& arr1, const Array& arr2) {
+// ArrayT constructors
+
+template<typename T>
+ArrayT<T>::ArrayT() :
+    ArrayBase{ 0,  0,  0,  0}
+{}
+
+template<typename T>
+ArrayT<T>::ArrayT(std::size_t n1) :
+    ArrayBase{n1,  1,  1,  1}, data(n1)
+{}
+
+template<typename T>
+ArrayT<T>::ArrayT(std::size_t n1, std::size_t n2) : 
+    ArrayBase{n1, n2,  1,  1}, data(n1 * n2)
+{}
+
+template<typename T>
+ArrayT<T>::ArrayT(std::size_t n1, std::size_t n2, std::size_t n3) : 
+    ArrayBase{n1, n2, n3,  1}, data(n1 * n2 * n3)
+{}
+
+template<typename T>
+ArrayT<T>::ArrayT(std::size_t n1, std::size_t n2, std::size_t n3, std::size_t n4) : 
+    ArrayBase{n1, n2, n3, n4},  data(n1 * n2 * n3 * n4)
+{}
+
+// ArrayT element references
+
+template<typename T>
+T& ArrayT<T>::operator()(std::size_t v) {return data[v];}
+
+template<typename T>
+T& ArrayT<T>::operator()(std::size_t v, std::size_t i) {
+    return data[(v * nx) + i];
+}
+
+template<typename T>
+T& ArrayT<T>::operator()(std::size_t v, std::size_t i, std::size_t j) {
+    return data[(v * nx * ny) + (i * ny) + j];
+}
+
+template<typename T>
+T& ArrayT<T>::operator()(std::size_t v, std::size_t i, std::size_t j, std::size_t k) {
+    return data[(v * nx * ny * nz) + (i * ny * nz) + (j * nz) + k];
+}
+
+// ArrayT const element references
+
+template<typename T>
+const T& ArrayT<T>::operator()(std::size_t v) const {return data[v];}
+
+template<typename T>
+const T& ArrayT<T>::operator()(std::size_t v, std::size_t i) const {
+    return data[(v * nx) + i];
+}
+
+template<typename T>
+const T& ArrayT<T>::operator()(std::size_t v, std::size_t i, std::size_t j) const {
+    return data[(v * nx * ny) + (i * ny) + j];
+}
+
+template<typename T>
+const T& ArrayT<T>::operator()(std::size_t v, std::size_t i, std::size_t j, std::size_t k) const {
+    return data[(v * nx * ny * nz) + (i * ny * nz) + (j * nz) + k];
+}
+
+// ArrayT fill
+
+template<typename T>
+void ArrayT<T>::fill(T value) {for (T& element : data) {element = value;}}
+
+// ArrayBase and ArrayT function implementations
+
+bool has_same_shape(const ArrayBase& arr1, const ArrayBase& arr2) {
     if (arr1.get_nvars() != arr2.get_nvars()) {return false;}
-    if (arr1.get_nx() != arr2.get_nx()) {return false;}
-    if (arr1.get_ny() != arr2.get_ny()) {return false;}
-    if (arr1.get_nz() != arr2.get_nz()) {return false;}
+    if (arr1.get_nx()    != arr2.get_nx()   ) {return false;}
+    if (arr1.get_ny()    != arr2.get_ny()   ) {return false;}
+    if (arr1.get_nz()    != arr2.get_nz()   ) {return false;}
     return true;
 }
 
-bool has_same_ndim(const Array& arr1, const Array& arr2) {return arr1.get_ndim() == arr2.get_ndim();}
+bool has_same_ndim(const ArrayBase& arr1, const ArrayBase& arr2) {return arr1.get_ndim() == arr2.get_ndim();}
 
-Array get_empty_copy(const Array& arr) {return Array(arr.get_nvars(), arr.get_nx(), arr.get_ny(), arr.get_nz());}
+template<typename T>
+ArrayT<T> get_empty_copy(const ArrayT<T>& arr) {return ArrayT<T>(arr.get_nvars(), arr.get_nx(), arr.get_ny(), arr.get_nz());}
 
-void copy_contents(const Array& arr1, Array& arr2) {
+template<typename T>
+void copy_contents(const ArrayT<T>& arr1, ArrayT<T>& arr2) {
     if (!has_same_shape(arr1, arr2)) {throw std::invalid_argument("arr1 and arr2 must have same shape.");}
     for (size_t v = 0; v < arr1.get_nvars(); v++) {
         for (size_t i = 0; i < arr1.get_nx(); i++) {
@@ -66,3 +118,13 @@ void copy_contents(const Array& arr1, Array& arr2) {
         }
     }
 }
+
+// template definitions
+template class ArrayT<        Real>;
+template class ArrayT<unsigned int>;
+
+template ArrayT<        Real> get_empty_copy<        Real>(const ArrayT<        Real>&);
+template ArrayT<unsigned int> get_empty_copy<unsigned int>(const ArrayT<unsigned int>&);
+
+template void copy_contents<        Real>(const ArrayT<        Real>&, ArrayT<        Real>&);
+template void copy_contents<unsigned int>(const ArrayT<unsigned int>&, ArrayT<unsigned int>&);

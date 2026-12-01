@@ -1,4 +1,5 @@
 #pragma once
+#include "array.hpp"
 #include "common.hpp"
 
 struct HydroParams{const Real gamma, cfl;};
@@ -10,3 +11,5 @@ Real            prim_to_cs(const Primitives& w,    Real gamma);
 Primitives    cons_to_prim(const Conservatives& u, Real gamma);
 Conservatives prim_to_cons(const Primitives& w,    Real gamma);
 Conservatives prim_to_flux(const Primitives& w,    Real gamma);
+
+void cons_to_prim_array(const Array& u, Array& w,  Real gamma);

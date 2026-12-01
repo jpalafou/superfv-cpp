@@ -9,18 +9,25 @@
 #include "quadrature.hpp"
 
 Array get_array_from_mesh(const UniformMeshParams& meshparams) {
+    const std::size_t ndim = meshparams.ndim();
     const size_t nvars = 5;
-    if      (meshparams.ndim() == 1) {return Array(nvars, meshparams.nx);}
-    else if (meshparams.ndim() == 2) {return Array(nvars, meshparams.nx, meshparams.ny);}
-    else if (meshparams.ndim() == 3) {return Array(nvars, meshparams.nx, meshparams.ny, meshparams.nz);}
-    throw std::invalid_argument("ndim must be 1, 2, or 3.");
+    switch (ndim) {
+        case 1:
+            return Array(nvars, meshparams.nx);
+        case 2:
+            return Array(nvars, meshparams.nx, meshparams.ny);
+        case 3:
+            return Array(nvars, meshparams.nx, meshparams.ny, meshparams.nz);
+        default:
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
+    }
 }
 
 Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const std::vector<Real>& params) {
     UniformMeshParams meshparams = mesh.get_params();
+    const std::size_t ndim = meshparams.ndim();
     Real hx = meshparams.hx();
     Array out = get_array_from_mesh(meshparams);
-    size_t ndim = meshparams.ndim();
     size_t ngl = p / 2 + 1;
 
     if (ngl == 1) {
@@ -77,7 +84,8 @@ Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const st
 }
 
 Array ic(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const std::vector<Real>& params) {
-    switch (mesh.get_params().ndim()) {
+    const std::size_t ndim = mesh.get_params().ndim();
+    switch (ndim) {
         case 1:
             return ic_1d(mesh, p, setup, gamma, params);
         case 2:

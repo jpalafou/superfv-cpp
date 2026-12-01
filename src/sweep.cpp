@@ -85,6 +85,7 @@ void stencil_sweep(
     const Array& u_in,
     Array& u_out,
     const Stencil& stencil,
+    const std::size_t ndim,
     size_t axis,
     size_t istart,
     size_t jstart,
@@ -92,17 +93,18 @@ void stencil_sweep(
 ) {
     if (!has_same_ndim(u_in, u_out)) {throw std::invalid_argument("u_in and u_out must have same ndim.");}
     if (u_in.get_nvars() != u_out.get_nvars()) {throw std::invalid_argument("u_in and u_out must have same nvars.");}
-    if (u_in.get_ndim() == 2) {
-        stencil_sweep_1d(u_in, u_out, stencil, istart);
-        return;
-    }
-    if (u_in.get_ndim() == 3) {
-        stencil_sweep_2d(u_in, u_out, stencil, axis, istart, jstart);
-        return;
-    }
-    if (u_in.get_ndim() == 4) {
-        stencil_sweep_3d(u_in, u_out, stencil, axis, istart, jstart, kstart);
-        return;
+    switch (ndim) {
+        case 1:
+            stencil_sweep_1d(u_in, u_out, stencil, istart);
+            return;
+        case 2:
+            stencil_sweep_2d(u_in, u_out, stencil, axis, istart, jstart);
+            return;
+        case 3:
+            stencil_sweep_3d(u_in, u_out, stencil, axis, istart, jstart, kstart);
+            return;
+        default:
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
     }
 }
 

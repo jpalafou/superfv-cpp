@@ -9,6 +9,7 @@
 #include "hydro.hpp"
 #include "mesh.hpp"
 #include "riemann_solver.hpp"
+#include "scheme.hpp"
 #include "stencils.hpp"
 #include "sweep.hpp"
 
@@ -22,8 +23,8 @@ void update_1d_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real ga
     // interpolate left and right faces
     for (size_t i = reach; i < upad.get_nx() - reach; i++) {
         Array interp1(upad.get_nvars(), 1), interp2(upad.get_nvars(), 1);
-        stencil_sweep(upad, interp1, left, 1, i);
-        stencil_sweep(upad, interp2, right, 1, i);
+        stencil_sweep_1d(upad, interp1, left, i);
+        stencil_sweep_1d(upad, interp2, right, i);
         for (size_t v = 0; v < upad.get_nvars(); v++) {
             ul(v, i) = interp1(v, 0);
             ur(v, i) = interp2(v, 0);
@@ -52,22 +53,41 @@ void update_1d_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real ga
     }
 }
 
-void update_fluxes(const Array& u, Array& f, Array& g, Array& h, int p, const BC_Params& bcparams, Real gamma) {
-    Array upad = get_padded_u(u, bcparams.nghost);
-    apply_bc(u, upad, bcparams);
+void update_fluxes(
+    const Array& u, 
+    Array& f, 
+    Array& g, 
+    Array& h, 
+    const MOOD_Scheme& scheme,
+    const BC_Params& bcparams, 
+    const HydroParams& hydroparams, 
+    const std::size_t ndim,
+    bool pad_u_with_ghost_cells
+) {
+    // if pad_u_with_ghost_cells,
+    // u (nvar, nx, ny, nz) -> f (nvar, nx+1, ny, nz), ...
+    // otherwise
+    // u (nvar, nx + 2 * nghost, ...) -> f (nvar, nx + 1, ny, nz), ...
+    Array padded;
+    if (pad_u_with_ghost_cells) {
+        padded = get_padded_u(u, bcparams.nghost, ndim);
+        apply_bc(u, padded, bcparams, ndim);
+    }
+    const Array& upad = pad_u_with_ghost_cells ? padded : u;
 
-    switch (u.get_ndim()) {
-        case 2:
+    switch (ndim) {
+        case 1:
             update_1d_fluxes(upad, f, p, bcparams.nghost, gamma);
-            return;
-        case 3:
+        case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
-            return;
-        case 4:
+        case 3:
             throw std::invalid_argument("3D fluxes not yet implemented.");
-            return;
         default:
-            throw std::invalid_argument("upad must have ndim 2, 3, or 4.");
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
+    }
+    
+    if (scheme.nrev > 0) {
+        mood_loop(uold, f, g, h, dt, params);
     }
 }
 
@@ -108,18 +128,19 @@ void update_dudt_3d(Array& dudt, const Array& f, const Array& g, const Array& h,
 }
 
 void update_dudt(Array& dudt, const Array& f, const Array& g, const Array& h, const UniformMeshParams& meshparams) {
-    switch (dudt.get_ndim()) {
-        case 2:
+    const std::size_t ndim = meshparams.ndim();
+    switch (ndim) {
+        case 1:
             update_dudt_1d(dudt, f, meshparams.hx());
             return;
-        case 3:
+        case 2:
             update_dudt_2d(dudt, f, g, meshparams.hx(), meshparams.hy());
             return;
-        case 4:
+        case 3:
             update_dudt_3d(dudt, f, g, h, meshparams.hx(), meshparams.hy(), meshparams.hz());
             return;
         default:
-            throw std::invalid_argument("uold must have ndim 2, 3, or 4.");
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
     }
 }
 
@@ -184,12 +205,13 @@ Real compute_3d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy, Real 
 }
 
 Real compute_dt(const Array& u, Real cfl, Real gamma, const UniformMeshParams& meshparams) {
-    switch (u.get_ndim()) {
-        case 2:
+    const std::size_t ndim = meshparams.ndim();
+    switch (ndim) {
+        case 1:
             return compute_1d_dt(u, cfl, gamma, meshparams.hx());
-        case 3:
+        case 2:
             return compute_2d_dt(u, cfl, gamma, meshparams.hx(), meshparams.hy());
-        case 4:
+        case 3:
             return compute_3d_dt(u, cfl, gamma, meshparams.hx(), meshparams.hy(), meshparams.hz());
         default:
             throw std::invalid_argument("got invalid ndim.");
