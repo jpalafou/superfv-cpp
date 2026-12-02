@@ -25,8 +25,18 @@ namespace {
 
 BaseScheme::BaseScheme(  std::size_t degree) : p(degree), MUSCL_limiter(SlopeLimiter::none) {}
 BaseScheme::BaseScheme(SlopeLimiter limiter) : p(     1), MUSCL_limiter(           limiter) {}
+BaseScheme::BaseScheme(std::size_t degree, SlopeLimiter limiter) : p(degree), MUSCL_limiter(limiter) {}
 bool BaseScheme::is_MUSCL() const {return p == 1 && MUSCL_limiter != SlopeLimiter::none;}
 
+MOOD_Scheme::MOOD_Scheme(std::size_t base_degree, SlopeLimiter limiter) : 
+    BaseScheme(base_degree, limiter),
+    nrev(0),
+    fallback_schemes({}),
+    tol(0.0),
+    numerical_admissibility_detection(false),
+    physical_admissibility_detection( false),
+    smooth_extrema_detection(         false)
+{}
 MOOD_Scheme::MOOD_Scheme(
     std::size_t base_degree, 
     std::size_t max_revs, 

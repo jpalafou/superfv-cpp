@@ -47,4 +47,4 @@ template<typename T>
 void copy_contents(const ArrayT<T>& arr1, ArrayT<T>& arr2);
 
 using Array = ArrayT<Real>;
-using uintArray = ArrayT<unsigned int>;
+using intArray = ArrayT<int>;

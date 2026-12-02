@@ -14,6 +14,7 @@ struct BaseScheme {
     
     BaseScheme(std::size_t degree);
     BaseScheme(SlopeLimiter limiter);
+    BaseScheme(std::size_t degree, SlopeLimiter MUSCL_limiter);
     bool is_MUSCL() const;
 };
 
@@ -26,6 +27,7 @@ struct MOOD_Scheme : BaseScheme {
     const bool numerical_admissibility_detection = false;
     const bool physical_admissibility_detection  = false;
     const bool smooth_extrema_detection          = false;
+    MOOD_Scheme(std::size_t base_degree, SlopeLimiter limiter);
     MOOD_Scheme(
         std::size_t base_degree, 
         std::size_t max_revs, 

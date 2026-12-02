@@ -120,11 +120,11 @@ void copy_contents(const ArrayT<T>& arr1, ArrayT<T>& arr2) {
 }
 
 // template definitions
-template class ArrayT<        Real>;
-template class ArrayT<unsigned int>;
+template class ArrayT<Real>;
+template class ArrayT< int>;
 
-template ArrayT<        Real> get_empty_copy<        Real>(const ArrayT<        Real>&);
-template ArrayT<unsigned int> get_empty_copy<unsigned int>(const ArrayT<unsigned int>&);
+template ArrayT<Real> get_empty_copy<Real>(const ArrayT<Real>&);
+template ArrayT< int> get_empty_copy< int>(const ArrayT< int>&);
 
-template void copy_contents<        Real>(const ArrayT<        Real>&, ArrayT<        Real>&);
-template void copy_contents<unsigned int>(const ArrayT<unsigned int>&, ArrayT<unsigned int>&);
+template void copy_contents<Real>(const ArrayT<Real>&, ArrayT<Real>&);
+template void copy_contents< int>(const ArrayT< int>&, ArrayT< int>&);
