@@ -177,8 +177,9 @@ namespace {
             const std::size_t& i = coord.i;
             const std::size_t& j = coord.j;
             const std::size_t& k = coord.k;
+            const int max_fallback_idx = static_cast<int>(n_fallback_schemes) - 1;
 
-            if (cascade_array(0, i, j, k) < n_fallback_schemes - 1) {
+            if (cascade_array(0, i, j, k) < max_fallback_idx) {
                 std::vector<int> old_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bcparams);
                 cascade_array(0, i, j, k) += 1;
                 std::vector<int> new_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bcparams);
@@ -279,11 +280,17 @@ namespace {
 std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew, const SolverParams& params) {
     const std::size_t ndim = params.mesh.ndim();
     constexpr std::size_t TROUBLES_NGHOST = 3;
+    const BC_Params troubles_bc{
+        TROUBLES_NGHOST,
+        params.bc.x_lower, params.bc.x_upper,
+        params.bc.y_lower, params.bc.y_upper,
+        params.bc.z_lower, params.bc.z_upper
+    };
     const MOOD_Scheme& scheme = params.scheme;
     Array uold_pad = get_padded_u(uold, TROUBLES_NGHOST, ndim);
     Array unew_pad = get_padded_u(unew, TROUBLES_NGHOST, ndim);
-    apply_bc(uold, uold_pad, params.bc, ndim);
-    apply_bc(unew, unew_pad, params.bc, ndim);
+    apply_bc(uold, uold_pad, troubles_bc, ndim);
+    apply_bc(unew, unew_pad, troubles_bc, ndim);
     Array wold_pad = get_empty_copy(uold_pad);
     Array wnew_pad = get_empty_copy(unew_pad);
     cons_to_prim_array(uold_pad, wold_pad, params.hydro.gamma);

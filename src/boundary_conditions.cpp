@@ -4,12 +4,12 @@
 
 namespace {
     void validate_periodic_bc(BC lower, BC upper) {
-        if ((lower == BC::periodic && upper != BC::none) || ((lower == BC::none && upper != BC::periodic))) {
-            throw std::invalid_argument("periodic boundary conditions require (periodic, none) or (none, periodic).");
+        if ((lower == BC::periodic && upper != BC::none) || upper == BC::periodic) {
+            throw std::invalid_argument("periodic boundary conditions require (periodic, none).");
         }
     }
     bool is_periodic(BC lower, BC upper) {
-        return (lower == BC::periodic && upper == BC::none) || (lower == BC::none && upper == BC::periodic);
+        return lower == BC::periodic && upper == BC::none;
     }
 }
 
