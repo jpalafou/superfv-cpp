@@ -22,7 +22,7 @@ int main(int argc, char* argv[]) {
         std::cerr << "Usage: " << argv[0] << " <problem.cfg>\n";
         return 1;
     }
-    const SolverParams params = read_config(argv[1]);
+    const SolverParams& params = read_config(argv[1]);
     Array u = superfv(params);
 
     // std::cout << "u\n";

@@ -188,7 +188,7 @@ void update_fluxes_and_revise_if_mood(
     Array& f,
     Array& g,
     Array& h,
-    const SolverParams params,
+    const SolverParams& params,
     Real dt
 ) {
     std::size_t ndim = params.mesh.ndim();
