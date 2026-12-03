@@ -8,4 +8,4 @@ enum Integrator {forward_euler, ssprk2, ssprk3, rk4, hancock};
 
 void update_unew(const Array& uold, const Array& dudt, Array& unew, Real dt);
 
-void take_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real dt, const SolverParams& params);
+void take_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt);

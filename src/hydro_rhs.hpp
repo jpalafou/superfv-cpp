@@ -9,13 +9,47 @@
 
 struct SolverParams;
 
+void update_WENO_fluxes(
+    const Array& u, 
+    Array& f, 
+    Array& g, 
+    Array& h, 
+    const MOOD_Scheme& scheme,
+    const BC_Params& bcparams,
+    const HydroParams& hydroparams,
+    std::size_t ndim
+);
+
+void update_MUSCL_fluxes(
+    const Array& u, 
+    Array& f, 
+    Array& g, 
+    Array& h, 
+    const MOOD_Scheme& scheme,
+    const BC_Params& bcparams,
+    const HydroParams& hydroparams,
+    std::size_t ndim,
+    Real dt = 0.0
+);
+
 void update_fluxes(
     const Array& u, 
     Array& f, 
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const SolverParams& params,
+    const BC_Params& bcparams,
+    const HydroParams& hydroparams,
+    std::size_t ndim,
+    Real dt = 0.0
+);
+
+void update_fluxes_and_revise_if_mood(
+    const Array& u,
+    Array& f,
+    Array& g,
+    Array& h,
+    const SolverParams params,
     Real dt = 0.0
 );
 

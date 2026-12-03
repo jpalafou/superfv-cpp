@@ -68,7 +68,7 @@ Array superfv(const SolverParams& params) {
         Real dt = compute_dt(uold, params.hydro.cfl, params.hydro.gamma, params.mesh);
         if (params.clip_last_dt && t + dt > params.tstop) {dt = params.tstop - t; stop=true;}
         
-        take_step(uold, unew, f, g, h, dt, params);
+        take_step(uold, unew, f, g, h, params, dt);
         t += dt;
         step_number++;
         step_log.push_back(get_step_summary(unew, step_number, t));

@@ -67,14 +67,14 @@ void update_WENO_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const SolverParams& params,
-    Real dt,
+    const BC_Params& bcparams,
+    const HydroParams& hydroparams,
     std::size_t ndim
 ) {
-    Array upad = get_bc_padded_u(u, params.bc, ndim);
+    Array upad = get_bc_padded_u(u, bcparams, ndim);
     switch (ndim) {
         case 1:
-            update_1d_WENO_fluxes(upad, f, scheme.p, params.bc.nghost, params.hydro.gamma);
+            update_1d_WENO_fluxes(upad, f, scheme.p, bcparams.nghost, hydroparams.gamma);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -85,13 +85,9 @@ void update_WENO_fluxes(
         default:
             throw std::invalid_argument("ndim must be 1, 2, or 3.");
     }
-    
-    if (scheme.nrev > 0) {
-        mood_loop(u, f, g, h, dt, params);
-    }
 }
 
-void update_1d_MUSCL_fluxes(const Array& upad, Array& f, int p, SlopeLimiter limiter, std::size_t nghost, Real gamma) {
+void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost, Real gamma) {
     Array wpad = get_empty_copy(upad);
     cons_to_prim_array(upad, wpad, gamma);
     Array wslope = get_empty_copy(wpad);
@@ -140,14 +136,16 @@ void update_MUSCL_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const SolverParams& params,
-    Real dt,
-    std::size_t ndim
+    const BC_Params& bcparams,
+    const HydroParams& hydroparams,
+    std::size_t ndim,
+    Real dt
 ) {
-    Array upad = get_bc_padded_u(u, params.bc, ndim);
+    if (!scheme.is_MUSCL()) {throw std::invalid_argument("got non-MUSCL scheme in update_MUSCL_fluxes.");}
+    Array upad = get_bc_padded_u(u, bcparams, ndim);
     switch (ndim) {
         case 1:
-            update_1d_MUSCL_fluxes(upad, f, scheme.p, scheme.MUSCL_limiter, params.bc.nghost, params.hydro.gamma);
+            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bcparams.nghost, hydroparams.gamma);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -166,16 +164,30 @@ void update_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const SolverParams& params,
+    const BC_Params& bcparams,
+    const HydroParams& hydroparams,
+    std::size_t ndim,
     Real dt
 ) {
-    const std::size_t ndim = params.mesh.ndim();
-    if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none || params.integrator == Integrator::hancock)) {
-        update_MUSCL_fluxes(u, f, g, h, scheme, params, dt, ndim);
+    if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none)) { // hancock check should go here
+        update_MUSCL_fluxes(u, f, g, h, scheme, bcparams, hydroparams, ndim, dt);
     } else {
-        update_WENO_fluxes(u, f, g, h, scheme, params, dt, ndim);
+        update_WENO_fluxes( u, f, g, h, scheme, bcparams, hydroparams, ndim);
     }
     return;
+}
+
+void update_fluxes_and_revise_if_mood(
+    const Array& u,
+    Array& f,
+    Array& g,
+    Array& h,
+    const SolverParams params,
+    Real dt
+) {
+    std::size_t ndim = params.mesh.ndim();
+    update_fluxes(u, f, g, h, params.scheme, params.bc, params.hydro, ndim, dt);
+    if (params.scheme.nrev > 0) {mood_loop(u, f, g, h, params, dt);}
 }
 
 void update_dudt_1d(Array& dudt, const Array& f, Real hx) {

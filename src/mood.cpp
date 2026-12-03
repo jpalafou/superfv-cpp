@@ -269,7 +269,9 @@ namespace {
             if (ndim == 3) {
                 h = Array(uold.get_nvars(), params.mesh.nx, params.mesh.ny, params.mesh.nz + 1);
             }
-            update_fluxes(uold, f, g, h, fallback_scheme, params);
+
+            update_fluxes(uold, f, g, h, fallback_scheme, params.bc, params.hydro, ndim);
+
             fallback_fluxes.push_back({f, g, h});
         } else if (max_required_level != max_computed_level) {
             throw std::runtime_error("fallback fluxes are out of sync with cascade array.");
@@ -380,7 +382,7 @@ void revise_fluxes(
     }
 }
 
-void mood_loop(const Array& uold, Array& f, Array& g, Array& h, Real dt, const SolverParams& params) {
+void mood_loop(const Array& uold, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
     Array unew = get_empty_copy(uold);
     intArray cascade_array(1, uold.get_nx(), uold.get_ny(), uold.get_nz());

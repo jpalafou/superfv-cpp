@@ -19,25 +19,25 @@ void update_unew(const Array& uold, const Array& dudt, Array& unew, Real dt) {
     return;
 }
 
-void forward_euler_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real dt, const SolverParams& params) {
+void forward_euler_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
     Array dudt = get_empty_copy(unew);
-    update_fluxes(uold, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(uold, f, g, h, params, dt);
     update_dudt(dudt, f, g, h, params.mesh);
     update_unew(uold, dudt, unew, dt);
     return;
 }
 
-void ssprk2_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real dt, const SolverParams& params) {
+void ssprk2_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
     Array dudt = get_empty_copy(unew);
     Array utmp = get_empty_copy(unew);
 
-    update_fluxes(uold, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(uold, f, g, h, params, dt);
     update_dudt(dudt, f, g, h, params.mesh);
     update_unew(uold, dudt, utmp, dt);
 
-    update_fluxes(utmp, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(utmp, f, g, h, params, dt);
     update_dudt(dudt, f, g, h, params.mesh);
     
     for (size_t v = 0; v < uold.get_nvars(); v++) {
@@ -53,18 +53,18 @@ void ssprk2_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, R
     return;
 }
 
-void ssprk3_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real dt, const SolverParams& params) {
+void ssprk3_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
     Array dut0 = get_empty_copy(unew);
     Array dut1 = get_empty_copy(unew);
     Array dut2 = get_empty_copy(unew);
     Array utmp = get_empty_copy(unew);
 
-    update_fluxes(uold, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(uold, f, g, h, params, dt);
     update_dudt(dut0, f, g, h, params.mesh);
     update_unew(uold, dut0, utmp, dt);
 
-    update_fluxes(utmp, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(utmp, f, g, h, params, dt);
     update_dudt(dut1, f, g, h, params.mesh);
     for (size_t v = 0; v < uold.get_nvars(); v++) {
         for (size_t i = 0; i < uold.get_nx(); i++) {
@@ -78,7 +78,7 @@ void ssprk3_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, R
         }
     }
 
-    update_fluxes(utmp, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(utmp, f, g, h, params, dt);
     update_dudt(dut2, f, g, h, params.mesh);
 
     for (size_t v = 0; v < uold.get_nvars(); v++) {
@@ -94,7 +94,7 @@ void ssprk3_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, R
     return;
 }
 
-void rk4_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real dt, const SolverParams& params) {
+void rk4_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
     Array dut0 = get_empty_copy(unew);
     Array dut1 = get_empty_copy(unew);
@@ -102,19 +102,19 @@ void rk4_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real
     Array dut3 = get_empty_copy(unew);
     Array utmp = get_empty_copy(unew);
 
-    update_fluxes(uold, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(uold, f, g, h, params, dt);
     update_dudt(dut0, f, g, h, params.mesh);
     update_unew(uold, dut0, utmp, 0.5 * dt);
 
-    update_fluxes(utmp, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(utmp, f, g, h, params, dt);
     update_dudt(dut1, f, g, h, params.mesh);
     update_unew(uold, dut1, utmp, 0.5 * dt);
 
-    update_fluxes(utmp, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(utmp, f, g, h, params, dt);
     update_dudt(dut2, f, g, h, params.mesh);
     update_unew(uold, dut2, utmp, dt);
 
-    update_fluxes(utmp, f, g, h, params.scheme, params, dt);
+    update_fluxes_and_revise_if_mood(utmp, f, g, h, params, dt);
     update_dudt(dut3, f, g, h, params.mesh);
     
     for (size_t v = 0; v < uold.get_nvars(); v++) {
@@ -131,19 +131,19 @@ void rk4_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real
     return;
 }
 
-void take_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, Real dt, const SolverParams& params) {
+void take_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     switch (params.integrator) {
         case Integrator::forward_euler:
-            forward_euler_step(uold, unew, f, g, h, dt, params);
+            forward_euler_step(uold, unew, f, g, h, params, dt);
             return;
         case Integrator::ssprk2:
-            ssprk2_step(uold, unew, f, g, h, dt, params);
+            ssprk2_step(uold, unew, f, g, h, params, dt);
             return;
         case Integrator::ssprk3:
-            ssprk3_step(uold, unew, f, g, h, dt, params);
+            ssprk3_step(uold, unew, f, g, h, params, dt);
             return;
         case Integrator::rk4:
-            rk4_step(uold, unew, f, g, h, dt, params);
+            rk4_step(uold, unew, f, g, h, params, dt);
             return;
         default:
             throw std::invalid_argument("invalid integrator.");
