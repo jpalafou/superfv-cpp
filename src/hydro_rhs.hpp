@@ -16,8 +16,7 @@ void update_fluxes(
     Array& h, 
     const MOOD_Scheme& scheme,
     const SolverParams& params,
-    Real dt = 0.0,
-    bool pad_u_with_ghost_cells = true
+    Real dt = 0.0
 );
 
 void update_dudt(Array& dudt, const Array& f, const Array& g, const Array& h, const UniformMeshParams& meshparams);

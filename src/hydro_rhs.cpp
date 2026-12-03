@@ -167,8 +167,7 @@ void update_fluxes(
     Array& h, 
     const MOOD_Scheme& scheme,
     const SolverParams& params,
-    Real dt,
-    bool pad_u_with_ghost_cells
+    Real dt
 ) {
     const std::size_t ndim = params.mesh.ndim();
     if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none || params.integrator == Integrator::hancock)) {
