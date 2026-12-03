@@ -44,7 +44,7 @@ Conservatives prim_to_flux(const Primitives& w, Real gamma) {
 }
 
 void cons_to_prim_array(const Array& u, Array& w, Real gamma) {
-    if (!has_same_shape(u, w)) {throw std::invalid_argument("u and w must have same shape.")}
+    if (!has_same_shape(u, w)) {throw std::invalid_argument("u and w must have same shape.");}
     for (std::size_t i = 0; i < u.get_nx(); i++) {
         for (std::size_t j = 0; j < u.get_ny(); j++) {
             for (std::size_t k = 0; k < u.get_nz(); k++) {

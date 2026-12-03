@@ -2,18 +2,21 @@
 #include "array.hpp"
 #include "boundary_conditions.hpp"
 #include "common.hpp"
+#include "hydro.hpp"
 #include "mesh.hpp"
 #include "schemes.hpp"
+#include "solver.hpp"
+
+struct SolverParams;
 
 void update_fluxes(
-    const Array& u,
+    const Array& u, 
     Array& f, 
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams, 
-    const HydroParams& hydroparams, 
-    const std::size_t ndim,
+    const SolverParams& params,
+    Real dt = 0.0,
     bool pad_u_with_ghost_cells = true
 );
 

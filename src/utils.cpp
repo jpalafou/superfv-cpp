@@ -17,7 +17,6 @@ std::size_t index3dto1d(const ijkCoord idxs, std::size_t ny, std::size_t nz) {
     const std::size_t& i = idxs.i;
     const std::size_t& j = idxs.j;
     const std::size_t& k = idxs.k;
-    const std::size_t &i = idxs.i, &j = idxs.j, &k = idxs.k;
     return (i * ny * nz) + (j * nz) + k;
 }
 

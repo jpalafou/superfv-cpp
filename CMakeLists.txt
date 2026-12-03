@@ -20,6 +20,7 @@ add_executable(superfv
     src/initial_conditions.cpp
     src/io.cpp
     src/mesh.cpp
+    src/mood.cpp
     src/ode.cpp
     src/quadrature.cpp
     src/riemann_solver.cpp

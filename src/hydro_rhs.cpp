@@ -8,8 +8,9 @@
 #include "common.hpp"
 #include "hydro.hpp"
 #include "mesh.hpp"
+#include "mood.hpp"
 #include "riemann_solver.hpp"
-#include "scheme.hpp"
+#include "schemes.hpp"
 #include "stencils.hpp"
 #include "sweep.hpp"
 
@@ -59,35 +60,38 @@ void update_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams, 
-    const HydroParams& hydroparams, 
-    const std::size_t ndim,
+    const SolverParams& params,
+    Real dt,
     bool pad_u_with_ghost_cells
 ) {
     // if pad_u_with_ghost_cells,
     // u (nvar, nx, ny, nz) -> f (nvar, nx+1, ny, nz), ...
     // otherwise
     // u (nvar, nx + 2 * nghost, ...) -> f (nvar, nx + 1, ny, nz), ...
+    const std::size_t ndim = params.mesh.ndim();
     Array padded;
     if (pad_u_with_ghost_cells) {
-        padded = get_padded_u(u, bcparams.nghost, ndim);
-        apply_bc(u, padded, bcparams, ndim);
+        padded = get_padded_u(u, params.bc.nghost, ndim);
+        apply_bc(u, padded, params.bc, ndim);
     }
     const Array& upad = pad_u_with_ghost_cells ? padded : u;
 
     switch (ndim) {
         case 1:
-            update_1d_fluxes(upad, f, p, bcparams.nghost, gamma);
+            update_1d_fluxes(upad, f, scheme.p, params.bc.nghost, params.hydro.gamma);
+            break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
+            break;
         case 3:
             throw std::invalid_argument("3D fluxes not yet implemented.");
+            break;
         default:
             throw std::invalid_argument("ndim must be 1, 2, or 3.");
     }
     
     if (scheme.nrev > 0) {
-        mood_loop(uold, f, g, h, dt, params);
+        mood_loop(u, f, g, h, dt, params);
     }
 }
 
@@ -161,7 +165,7 @@ Real compute_1d_dt(const Array& u, Real cfl, Real gamma, Real hx) {
 Real compute_2d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy) {
     Real max_speed_over_length_sum = 0.0;
     for (size_t i = 0; i < u.get_nx(); i++) {
-        for (size_t j = 0; i < u.get_ny(); j++) {
+        for (size_t j = 0; j < u.get_ny(); j++) {
             Conservatives cons{u(0, i, j), u(1, i, j), u(2, i, j), u(3, i, j), u(4, i, j)};
             Primitives prim = cons_to_prim(cons, gamma);
             Real cs = prim_to_cs(prim, gamma);
