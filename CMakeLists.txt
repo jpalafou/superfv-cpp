@@ -21,6 +21,7 @@ add_executable(superfv
     src/io.cpp
     src/mesh.cpp
     src/mood.cpp
+    src/MUSCL.cpp
     src/ode.cpp
     src/quadrature.cpp
     src/riemann_solver.cpp

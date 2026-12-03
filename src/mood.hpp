@@ -22,5 +22,5 @@ void revise_fluxes(
     const UniformMeshParams& meshparams
 );
 
-void mood_loop(const Array& uold, Array& f, Array& g, Array& h, Real dt, const SolverParams& params);
+void mood_loop(const Array& uold_padded, Array& f, Array& g, Array& h, Real dt, const SolverParams& params);
 

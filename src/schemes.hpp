@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <vector>
 #include "common.hpp"
+#include "MUSCL.hpp"
 
 
-enum class SlopeLimiter {none, minmod, moncen};
 enum class FallbackCascade {none, full, MUSCL, MUSCL0};
 
 struct BaseScheme {

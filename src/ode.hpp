@@ -4,7 +4,7 @@
 
 struct SolverParams;
 
-enum Integrator {forward_euler, ssprk2, ssprk3, rk4};
+enum Integrator {forward_euler, ssprk2, ssprk3, rk4, hancock};
 
 void update_unew(const Array& uold, const Array& dudt, Array& unew, Real dt);
 

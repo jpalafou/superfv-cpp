@@ -9,12 +9,19 @@
 #include "hydro.hpp"
 #include "mesh.hpp"
 #include "mood.hpp"
+#include "MUSCL.hpp"
 #include "riemann_solver.hpp"
 #include "schemes.hpp"
 #include "stencils.hpp"
 #include "sweep.hpp"
 
-void update_1d_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
+Array get_bc_padded_u(const Array& u, const BC_Params& bcparams, std::size_t ndim) {
+    Array upad = get_padded_u(u, bcparams.nghost, ndim);
+    apply_bc(u, upad, bcparams, ndim);
+    return upad;
+}
+
+void update_1d_WENO_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
     Array ul = get_empty_copy(upad);
     Array ur = get_empty_copy(upad);
     Stencil  left = conservative_interpolation::get(Position::left,  p);
@@ -54,7 +61,7 @@ void update_1d_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real ga
     }
 }
 
-void update_fluxes(
+void update_WENO_fluxes(
     const Array& u, 
     Array& f, 
     Array& g, 
@@ -62,23 +69,12 @@ void update_fluxes(
     const MOOD_Scheme& scheme,
     const SolverParams& params,
     Real dt,
-    bool pad_u_with_ghost_cells
+    std::size_t ndim
 ) {
-    // if pad_u_with_ghost_cells,
-    // u (nvar, nx, ny, nz) -> f (nvar, nx+1, ny, nz), ...
-    // otherwise
-    // u (nvar, nx + 2 * nghost, ...) -> f (nvar, nx + 1, ny, nz), ...
-    const std::size_t ndim = params.mesh.ndim();
-    Array padded;
-    if (pad_u_with_ghost_cells) {
-        padded = get_padded_u(u, params.bc.nghost, ndim);
-        apply_bc(u, padded, params.bc, ndim);
-    }
-    const Array& upad = pad_u_with_ghost_cells ? padded : u;
-
+    Array upad = get_bc_padded_u(u, params.bc, ndim);
     switch (ndim) {
         case 1:
-            update_1d_fluxes(upad, f, scheme.p, params.bc.nghost, params.hydro.gamma);
+            update_1d_WENO_fluxes(upad, f, scheme.p, params.bc.nghost, params.hydro.gamma);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -93,6 +89,94 @@ void update_fluxes(
     if (scheme.nrev > 0) {
         mood_loop(u, f, g, h, dt, params);
     }
+}
+
+void update_1d_MUSCL_fluxes(const Array& upad, Array& f, int p, SlopeLimiter limiter, std::size_t nghost, Real gamma) {
+    Array wpad = get_empty_copy(upad);
+    cons_to_prim_array(upad, wpad, gamma);
+    Array wslope = get_empty_copy(wpad);
+    Array     wl = get_empty_copy(wpad);
+    Array     wr = get_empty_copy(wpad);
+    constexpr std::size_t reach = 1;
+
+    // predictor step
+    for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
+        for (size_t v = 0; v < wpad.get_nvars(); v++) {
+            wslope(v, i) = compute_1d_MUSCL_slope(wpad(v, i - 1), wpad(v, i), wpad(v, i + 1), limiter);
+        }
+    }
+
+    // corrector step
+    for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
+        for (size_t v = 0; v < wpad.get_nvars(); v++) {
+            wl(v, i) = wpad(v, i) - (Real(0.5) * wslope(v, i));
+            wr(v, i) = wpad(v, i) + (Real(0.5) * wslope(v, i));
+        }
+    }
+    
+    //       0   1   2   3
+    //       f   f   f   f
+    // u   u | u   u   u   u
+    // 0   1   2   3   4   5
+
+    for (size_t i = 0; i < f.get_nx(); i++) {
+        size_t iadj = i + nghost - 1;
+        Primitives interp1{wr(0, iadj), wr(1, iadj), wr(2, iadj), wr(3, iadj), wr(4, iadj)};
+        iadj++;
+        Primitives interp2{wl(0, iadj), wl(1, iadj), wl(2, iadj), wl(3, iadj), wl(4, iadj)};
+        Conservatives numflux = llf(interp1, interp2, gamma);
+
+        f(0, i) = numflux.rho;
+        f(1, i) = numflux.m1;
+        f(2, i) = numflux.m2;
+        f(3, i) = numflux.m3;
+        f(4, i) = numflux.E;
+    }
+}
+
+void update_MUSCL_fluxes(
+    const Array& u, 
+    Array& f, 
+    Array& g, 
+    Array& h, 
+    const MOOD_Scheme& scheme,
+    const SolverParams& params,
+    Real dt,
+    std::size_t ndim
+) {
+    Array upad = get_bc_padded_u(u, params.bc, ndim);
+    switch (ndim) {
+        case 1:
+            update_1d_MUSCL_fluxes(upad, f, scheme.p, scheme.MUSCL_limiter, params.bc.nghost, params.hydro.gamma);
+            break;
+        case 2:
+            throw std::invalid_argument("2D fluxes not yet implemented.");
+            break;
+        case 3:
+            throw std::invalid_argument("3D fluxes not yet implemented.");
+            break;
+        default:
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
+    }
+}
+
+void update_fluxes(
+    const Array& u, 
+    Array& f, 
+    Array& g, 
+    Array& h, 
+    const MOOD_Scheme& scheme,
+    const SolverParams& params,
+    Real dt,
+    bool pad_u_with_ghost_cells
+) {
+    const std::size_t ndim = params.mesh.ndim();
+    if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none || params.integrator == Integrator::hancock)) {
+        update_MUSCL_fluxes(u, f, g, h, scheme, params, dt, ndim);
+    } else {
+        update_WENO_fluxes(u, f, g, h, scheme, params, dt, ndim);
+    }
+    return;
 }
 
 void update_dudt_1d(Array& dudt, const Array& f, Real hx) {
