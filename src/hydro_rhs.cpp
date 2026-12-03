@@ -15,49 +15,53 @@
 #include "stencils.hpp"
 #include "sweep.hpp"
 
-Array get_bc_padded_u(const Array& u, const BC_Params& bcparams, std::size_t ndim) {
-    Array upad = get_padded_u(u, bcparams.nghost, ndim);
-    apply_bc(u, upad, bcparams, ndim);
-    return upad;
+namespace {
+    Array get_bc_padded_u(const Array& u, const BC_Params& bcparams, std::size_t ndim) {
+        Array upad = get_padded_u(u, bcparams.nghost, ndim);
+        apply_bc(u, upad, bcparams, ndim);
+        return upad;
+    }
 }
 
-void update_1d_WENO_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
-    Array ul = get_empty_copy(upad);
-    Array ur = get_empty_copy(upad);
-    Stencil  left = conservative_interpolation::get(Position::left,  p);
-    Stencil right = conservative_interpolation::get(Position::right, p);
-    size_t reach = left.left_reach();
+namespace{
+    void update_1d_WENO_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
+        Array ul = get_empty_copy(upad);
+        Array ur = get_empty_copy(upad);
+        Stencil  left = conservative_interpolation::get(Position::left,  p);
+        Stencil right = conservative_interpolation::get(Position::right, p);
+        size_t reach = left.left_reach();
 
-    // interpolate left and right faces
-    for (size_t i = reach; i < upad.get_nx() - reach; i++) {
-        Array interp1(upad.get_nvars(), 1), interp2(upad.get_nvars(), 1);
-        stencil_sweep_1d(upad, interp1, left, i);
-        stencil_sweep_1d(upad, interp2, right, i);
-        for (size_t v = 0; v < upad.get_nvars(); v++) {
-            ul(v, i) = interp1(v, 0);
-            ur(v, i) = interp2(v, 0);
+        // interpolate left and right faces
+        for (size_t i = reach; i < upad.get_nx() - reach; i++) {
+            Array interp1(upad.get_nvars(), 1), interp2(upad.get_nvars(), 1);
+            stencil_sweep_1d(upad, interp1, left, i);
+            stencil_sweep_1d(upad, interp2, right, i);
+            for (size_t v = 0; v < upad.get_nvars(); v++) {
+                ul(v, i) = interp1(v, 0);
+                ur(v, i) = interp2(v, 0);
+            }
         }
-    }
 
-    //       0   1   2   3
-    //       f   f   f   f
-    // u   u | u   u   u   u
-    // 0   1   2   3   4   5
+        //       0   1   2   3
+        //       f   f   f   f
+        // u   u | u   u   u   u
+        // 0   1   2   3   4   5
 
-    for (size_t i = 0; i < f.get_nx(); i++) {
-        size_t iadj = i + nghost - 1;
-        Conservatives interp1{ur(0, iadj), ur(1, iadj), ur(2, iadj), ur(3, iadj), ur(4, iadj)};
-        iadj++;
-        Conservatives interp2{ul(0, iadj), ul(1, iadj), ul(2, iadj), ul(3, iadj), ul(4, iadj)};
-        Primitives wl = cons_to_prim(interp1, gamma);
-        Primitives wr = cons_to_prim(interp2, gamma);
-        Conservatives numflux = llf(wl, wr, gamma);
+        for (size_t i = 0; i < f.get_nx(); i++) {
+            size_t iadj = i + nghost - 1;
+            Conservatives interp1{ur(0, iadj), ur(1, iadj), ur(2, iadj), ur(3, iadj), ur(4, iadj)};
+            iadj++;
+            Conservatives interp2{ul(0, iadj), ul(1, iadj), ul(2, iadj), ul(3, iadj), ul(4, iadj)};
+            Primitives wl = cons_to_prim(interp1, gamma);
+            Primitives wr = cons_to_prim(interp2, gamma);
+            Conservatives numflux = llf(wl, wr, gamma);
 
-        f(0, i) = numflux.rho;
-        f(1, i) = numflux.m1;
-        f(2, i) = numflux.m2;
-        f(3, i) = numflux.m3;
-        f(4, i) = numflux.E;
+            f(0, i) = numflux.rho;
+            f(1, i) = numflux.m1;
+            f(2, i) = numflux.m2;
+            f(3, i) = numflux.m3;
+            f(4, i) = numflux.E;
+        }
     }
 }
 
@@ -87,46 +91,48 @@ void update_WENO_fluxes(
     }
 }
 
-void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost, Real gamma) {
-    Array wpad = get_empty_copy(upad);
-    cons_to_prim_array(upad, wpad, gamma);
-    Array wslope = get_empty_copy(wpad);
-    Array     wl = get_empty_copy(wpad);
-    Array     wr = get_empty_copy(wpad);
-    constexpr std::size_t reach = 1;
+namespace {
+    void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost, Real gamma) {
+        Array wpad = get_empty_copy(upad);
+        cons_to_prim_array(upad, wpad, gamma);
+        Array wslope = get_empty_copy(wpad);
+        Array     wl = get_empty_copy(wpad);
+        Array     wr = get_empty_copy(wpad);
+        constexpr std::size_t reach = 1;
 
-    // predictor step
-    for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
-        for (size_t v = 0; v < wpad.get_nvars(); v++) {
-            wslope(v, i) = compute_1d_MUSCL_slope(wpad(v, i - 1), wpad(v, i), wpad(v, i + 1), limiter);
+        // predictor step
+        for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
+            for (size_t v = 0; v < wpad.get_nvars(); v++) {
+                wslope(v, i) = compute_1d_MUSCL_slope(wpad(v, i - 1), wpad(v, i), wpad(v, i + 1), limiter);
+            }
         }
-    }
 
-    // corrector step
-    for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
-        for (size_t v = 0; v < wpad.get_nvars(); v++) {
-            wl(v, i) = wpad(v, i) - (Real(0.5) * wslope(v, i));
-            wr(v, i) = wpad(v, i) + (Real(0.5) * wslope(v, i));
+        // corrector step
+        for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
+            for (size_t v = 0; v < wpad.get_nvars(); v++) {
+                wl(v, i) = wpad(v, i) - (Real(0.5) * wslope(v, i));
+                wr(v, i) = wpad(v, i) + (Real(0.5) * wslope(v, i));
+            }
         }
-    }
-    
-    //       0   1   2   3
-    //       f   f   f   f
-    // u   u | u   u   u   u
-    // 0   1   2   3   4   5
+        
+        //       0   1   2   3
+        //       f   f   f   f
+        // u   u | u   u   u   u
+        // 0   1   2   3   4   5
 
-    for (size_t i = 0; i < f.get_nx(); i++) {
-        size_t iadj = i + nghost - 1;
-        Primitives interp1{wr(0, iadj), wr(1, iadj), wr(2, iadj), wr(3, iadj), wr(4, iadj)};
-        iadj++;
-        Primitives interp2{wl(0, iadj), wl(1, iadj), wl(2, iadj), wl(3, iadj), wl(4, iadj)};
-        Conservatives numflux = llf(interp1, interp2, gamma);
+        for (size_t i = 0; i < f.get_nx(); i++) {
+            size_t iadj = i + nghost - 1;
+            Primitives interp1{wr(0, iadj), wr(1, iadj), wr(2, iadj), wr(3, iadj), wr(4, iadj)};
+            iadj++;
+            Primitives interp2{wl(0, iadj), wl(1, iadj), wl(2, iadj), wl(3, iadj), wl(4, iadj)};
+            Conservatives numflux = llf(interp1, interp2, gamma);
 
-        f(0, i) = numflux.rho;
-        f(1, i) = numflux.m1;
-        f(2, i) = numflux.m2;
-        f(3, i) = numflux.m3;
-        f(4, i) = numflux.E;
+            f(0, i) = numflux.rho;
+            f(1, i) = numflux.m1;
+            f(2, i) = numflux.m2;
+            f(3, i) = numflux.m3;
+            f(4, i) = numflux.E;
+        }
     }
 }
 
@@ -190,40 +196,42 @@ void update_fluxes_and_revise_if_mood(
     if (params.scheme.nrev > 0) {mood_loop(u, f, g, h, params, dt);}
 }
 
-void update_dudt_1d(Array& dudt, const Array& f, Real hx) {
-    for (size_t v = 0; v < dudt.get_nvars(); v++) {
-        for (size_t i = 0; i < dudt.get_nx(); i++) {
-            dudt(v, i) = -(f(v, i+1) - f(v, i)) / hx;
-        }
-    }
-    return;
-}
-
-void update_dudt_2d(Array& dudt, const Array& f, const Array& g, Real hx, Real hy) {
-    for (size_t v = 0; v < dudt.get_nvars(); v++) {
-        for (size_t i = 0; i < dudt.get_nx(); i++) {
-            for (size_t j = 0; j < dudt.get_ny(); j++) {
-                dudt(v, i, j)  = -(f(v, i+1, j) - f(v, i, j)) / hx;
-                dudt(v, i, j) += -(g(v, i, j+1) - g(v, i, j)) / hy;
+namespace{
+    void update_dudt_1d(Array& dudt, const Array& f, Real hx) {
+        for (size_t v = 0; v < dudt.get_nvars(); v++) {
+            for (size_t i = 0; i < dudt.get_nx(); i++) {
+                dudt(v, i) = -(f(v, i+1) - f(v, i)) / hx;
             }
         }
+        return;
     }
-    return;
-}
 
-void update_dudt_3d(Array& dudt, const Array& f, const Array& g, const Array& h, Real hx, Real hy, Real hz) {
-    for (size_t v = 0; v < dudt.get_nvars(); v++) {
-        for (size_t i = 0; i < dudt.get_nx(); i++) {
-            for (size_t j = 0; j < dudt.get_ny(); j++) {
-                for (size_t k = 0; k < dudt.get_nz(); k++) {
-                    dudt(v, i, j, k)  = -(f(v, i+1, j, k) - f(v, i, j, k)) / hx;
-                    dudt(v, i, j, k) += -(g(v, i, j+1, k) - g(v, i, j, k)) / hy;
-                    dudt(v, i, j, k) += -(h(v, i, j, k+1) - h(v, i, j, k)) / hz;
+    void update_dudt_2d(Array& dudt, const Array& f, const Array& g, Real hx, Real hy) {
+        for (size_t v = 0; v < dudt.get_nvars(); v++) {
+            for (size_t i = 0; i < dudt.get_nx(); i++) {
+                for (size_t j = 0; j < dudt.get_ny(); j++) {
+                    dudt(v, i, j)  = -(f(v, i+1, j) - f(v, i, j)) / hx;
+                    dudt(v, i, j) += -(g(v, i, j+1) - g(v, i, j)) / hy;
                 }
             }
         }
+        return;
     }
-    return;
+
+    void update_dudt_3d(Array& dudt, const Array& f, const Array& g, const Array& h, Real hx, Real hy, Real hz) {
+        for (size_t v = 0; v < dudt.get_nvars(); v++) {
+            for (size_t i = 0; i < dudt.get_nx(); i++) {
+                for (size_t j = 0; j < dudt.get_ny(); j++) {
+                    for (size_t k = 0; k < dudt.get_nz(); k++) {
+                        dudt(v, i, j, k)  = -(f(v, i+1, j, k) - f(v, i, j, k)) / hx;
+                        dudt(v, i, j, k) += -(g(v, i, j+1, k) - g(v, i, j, k)) / hy;
+                        dudt(v, i, j, k) += -(h(v, i, j, k+1) - h(v, i, j, k)) / hz;
+                    }
+                }
+            }
+        }
+        return;
+    }
 }
 
 void update_dudt(Array& dudt, const Array& f, const Array& g, const Array& h, const UniformMeshParams& meshparams) {
@@ -243,64 +251,66 @@ void update_dudt(Array& dudt, const Array& f, const Array& g, const Array& h, co
     }
 }
 
-Real compute_1d_dt(const Array& u, Real cfl, Real gamma, Real hx) {
-    Real max_speed_over_length = 0.0;
-    for (size_t i = 0; i < u.get_nx(); i++) {
-        Conservatives cons{u(0, i), u(1, i), u(2, i), u(3, i), u(4, i)};
-        Primitives prim = cons_to_prim(cons, gamma);
-        Real s = prim_to_cs(prim, gamma);
-        s += std::abs(prim.v1);
-        max_speed_over_length = std::max(s / hx, max_speed_over_length);
-    }
-    if (max_speed_over_length == 0.0) {throw std::runtime_error("cannot compute hydro dt with 0 velocity.");}
-    Real dt = cfl / max_speed_over_length;
-    return dt;
-}
-
-Real compute_2d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy) {
-    Real max_speed_over_length_sum = 0.0;
-    for (size_t i = 0; i < u.get_nx(); i++) {
-        for (size_t j = 0; j < u.get_ny(); j++) {
-            Conservatives cons{u(0, i, j), u(1, i, j), u(2, i, j), u(3, i, j), u(4, i, j)};
+namespace {
+    Real compute_1d_dt(const Array& u, Real cfl, Real gamma, Real hx) {
+        Real max_speed_over_length = 0.0;
+        for (size_t i = 0; i < u.get_nx(); i++) {
+            Conservatives cons{u(0, i), u(1, i), u(2, i), u(3, i), u(4, i)};
             Primitives prim = cons_to_prim(cons, gamma);
-            Real cs = prim_to_cs(prim, gamma);
-            Real speed_over_length_sum = (std::abs(prim.v1) + cs) / hx;
-            speed_over_length_sum       += (std::abs(prim.v2) + cs) / hy;
-            if (speed_over_length_sum > max_speed_over_length_sum) {
-                max_speed_over_length_sum = speed_over_length_sum;
-            }
+            Real s = prim_to_cs(prim, gamma);
+            s += std::abs(prim.v1);
+            max_speed_over_length = std::max(s / hx, max_speed_over_length);
         }
+        if (max_speed_over_length == 0.0) {throw std::runtime_error("cannot compute hydro dt with 0 velocity.");}
+        Real dt = cfl / max_speed_over_length;
+        return dt;
     }
-    if (max_speed_over_length_sum == 0.0) {throw std::runtime_error("cannot compute hydro dt with 0 velocity.");}
-    Real dt = cfl / max_speed_over_length_sum;
-    return dt;
-}
 
-Real compute_3d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy, Real hz) {
-    Real max_speed_over_length_sum = 0.0;
-    for (size_t i = 0; i < u.get_nx(); i++) {
-        for (size_t j = 0; j < u.get_ny(); j++) {
-            for (size_t k = 0; k < u.get_nz(); k++) {
-                Real rho = u(0, i, j, k);
-                Real  mx = u(1, i, j, k);
-                Real  my = u(2, i, j, k);
-                Real  mz = u(3, i, j, k);
-                Real   P = u(4, i, j, k);
-                Conservatives cons{rho, mx, my, mz, P};
+    Real compute_2d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy) {
+        Real max_speed_over_length_sum = 0.0;
+        for (size_t i = 0; i < u.get_nx(); i++) {
+            for (size_t j = 0; j < u.get_ny(); j++) {
+                Conservatives cons{u(0, i, j), u(1, i, j), u(2, i, j), u(3, i, j), u(4, i, j)};
                 Primitives prim = cons_to_prim(cons, gamma);
                 Real cs = prim_to_cs(prim, gamma);
-                Real speed_over_length_sum =   (std::abs(prim.v1) + cs) / hx;
+                Real speed_over_length_sum = (std::abs(prim.v1) + cs) / hx;
                 speed_over_length_sum       += (std::abs(prim.v2) + cs) / hy;
-                speed_over_length_sum       += (std::abs(prim.v3) + cs) / hz;
                 if (speed_over_length_sum > max_speed_over_length_sum) {
                     max_speed_over_length_sum = speed_over_length_sum;
                 }
             }
         }
+        if (max_speed_over_length_sum == 0.0) {throw std::runtime_error("cannot compute hydro dt with 0 velocity.");}
+        Real dt = cfl / max_speed_over_length_sum;
+        return dt;
     }
-    if (max_speed_over_length_sum == 0.0) {throw std::runtime_error("cannot compute hydro dt with 0 velocity.");}
-    Real dt = cfl / max_speed_over_length_sum;
-    return dt;
+
+    Real compute_3d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy, Real hz) {
+        Real max_speed_over_length_sum = 0.0;
+        for (size_t i = 0; i < u.get_nx(); i++) {
+            for (size_t j = 0; j < u.get_ny(); j++) {
+                for (size_t k = 0; k < u.get_nz(); k++) {
+                    Real rho = u(0, i, j, k);
+                    Real  mx = u(1, i, j, k);
+                    Real  my = u(2, i, j, k);
+                    Real  mz = u(3, i, j, k);
+                    Real   P = u(4, i, j, k);
+                    Conservatives cons{rho, mx, my, mz, P};
+                    Primitives prim = cons_to_prim(cons, gamma);
+                    Real cs = prim_to_cs(prim, gamma);
+                    Real speed_over_length_sum =   (std::abs(prim.v1) + cs) / hx;
+                    speed_over_length_sum       += (std::abs(prim.v2) + cs) / hy;
+                    speed_over_length_sum       += (std::abs(prim.v3) + cs) / hz;
+                    if (speed_over_length_sum > max_speed_over_length_sum) {
+                        max_speed_over_length_sum = speed_over_length_sum;
+                    }
+                }
+            }
+        }
+        if (max_speed_over_length_sum == 0.0) {throw std::runtime_error("cannot compute hydro dt with 0 velocity.");}
+        Real dt = cfl / max_speed_over_length_sum;
+        return dt;
+    }
 }
 
 Real compute_dt(const Array& u, Real cfl, Real gamma, const UniformMeshParams& meshparams) {
