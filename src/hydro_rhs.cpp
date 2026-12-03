@@ -9,7 +9,7 @@
 #include "hydro.hpp"
 #include "mesh.hpp"
 #include "mood.hpp"
-#include "MUSCL.hpp"
+#include "muscl.hpp"
 #include "riemann_solver.hpp"
 #include "schemes.hpp"
 #include "stencils.hpp"

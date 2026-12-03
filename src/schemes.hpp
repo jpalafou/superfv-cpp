@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <vector>
 #include "common.hpp"
-#include "MUSCL.hpp"
+#include "muscl.hpp"
 
 
 enum class FallbackCascade {none, full, MUSCL, MUSCL0};

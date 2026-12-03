@@ -1,4 +1,4 @@
-#include "MUSCL.hpp"
+#include "muscl.hpp"
 
 #include <algorithm>
 #include <stdexcept>
