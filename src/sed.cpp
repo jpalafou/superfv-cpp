@@ -1,0 +1,183 @@
+#include "sed.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <stdexcept>
+#include "array.hpp"
+#include "common.hpp"
+
+namespace {
+    Real central_difference(const Real& ul, const Real& ur) {return Real(0.5) * (ur - ul);}
+}
+
+Real compute_alpha(
+    const Real& ul2, 
+    const Real& ul1, 
+    const Real& uc0, 
+    const Real& ur1, 
+    const Real& ur2
+) {
+    Real dul = central_difference(ul2, uc0);
+    Real duc = central_difference(ul1, ur1);
+    Real dur = central_difference(uc0, ur2);
+    Real dv = 0.5 * central_difference(dul, dur);
+
+    Real alpha = 1;
+    if (dv > Real(0)) {
+        Real vl = dul - duc;
+        Real alphal = -(dv < 0 ? std::max(vl, Real(0)) : std::min(vl, Real(0))) / dv;
+
+        Real vr = dur - duc;
+        Real alphar = dv > 0 ? std::max(vr, Real(0)) : std::min(vr, Real(0)) / dv;
+
+        alpha = std::min(std::min(alphal, alphar), alpha);
+    }
+    return alpha;
+}
+
+namespace {
+    Array compute_alpha_array_1d(const Array& upad, std::size_t nghost) {
+        Array alpha(upad.get_nvars(), upad.get_nx() - (2 * nghost));
+        for (std::size_t v = 0; v < alpha.get_nvars(); v++) {
+            for (std::size_t i = 0; i < alpha.get_nx(); i++) {
+                alpha(v, i) = compute_alpha(
+                    upad(v, i + nghost - 2),
+                    upad(v, i + nghost - 1),
+                    upad(v, i + nghost    ),
+                    upad(v, i + nghost + 1),
+                    upad(v, i + nghost + 2)
+                );
+            }
+        }
+        return alpha;
+    }
+
+    Array compute_alpha_array_2d(const Array& upad, std::size_t nghost) {
+        Array alpha(
+            upad.get_nvars(), 
+            upad.get_nx() - (2 * nghost), 
+            upad.get_ny() - (2 * nghost)
+        );
+        for (std::size_t v = 0; v < alpha.get_nvars(); v++) {
+            for (std::size_t i = 0; i < alpha.get_nx(); i++) {
+                for (std::size_t j = 0; j < alpha.get_ny(); j++) {
+                    Real alphax = compute_alpha(
+                        upad(v, i + nghost - 2, j),
+                        upad(v, i + nghost - 1, j),
+                        upad(v, i + nghost    , j),
+                        upad(v, i + nghost + 1, j),
+                        upad(v, i + nghost + 2, j)
+                    );
+                    Real alphay = compute_alpha(
+                        upad(v, i, j + nghost - 2),
+                        upad(v, i, j + nghost - 1),
+                        upad(v, i, j + nghost    ),
+                        upad(v, i, j + nghost + 1),
+                        upad(v, i, j + nghost + 2)
+                    );
+                    alpha(v, i, j) = std::min(alphax, alphay);
+                }
+            }
+        }
+        return alpha;
+    }
+}
+
+Array compute_alpha_array(const Array& upad, std::size_t nghost, std::size_t ndim) {
+    switch (ndim) {
+        case 1:
+            return compute_alpha_array_1d(upad, nghost);
+        case 2:
+            return compute_alpha_array_2d(upad, nghost);
+        case 3:
+            throw std::invalid_argument("compute_alpha_array_3d not yet implemented.");
+        default:
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
+    }
+}
+
+namespace {
+    Real compute_alpha_1d_neighbor_min(
+        const Array& alpha,
+        const std::size_t& v,
+        const std::size_t& i,
+        bool periodic
+    ) {
+        const Real& alphal = (i == 0 && periodic) ? alpha(v, alpha.get_nx() - 1) : alpha(v, i - 1);
+        const Real& alphac = alpha(v, i);
+        const Real& alphar = (i == alpha.get_nx() - 1 && periodic) ? alpha(v, 0) : alpha(v, i + 1);
+        return std::min(std::min(alphal, alphac), alphar);
+    }
+
+    Real compute_alpha_2d_neighbor_min(
+        const Array& alpha,
+        const std::size_t& v,
+        const std::size_t& i,
+        const std::size_t& j,
+        bool xperiodic,
+        bool yperiodic,
+        bool include_corners
+    ) {
+        const Real& alphal = (i == 0 && periodic) ? alpha(v, alpha.get_nx() - 1) : alpha(v, i - 1);
+        const Real& alphac = alpha(v, i);
+        const Real& alphar = (i == alpha.get_nx() - 1 && periodic) ? alpha(v, 0) : alpha(v, i + 1);
+        return std::min(std::min(alphal, alphac), alphar);
+
+        Real alphamin = alpha(v, i, j);
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                if (di == 0 && dj == 0) continue;
+                Real alphaneighbor;
+                if (i == 0 && di == -1) {
+                    if (xperiodic) {
+                        alphaneighbor = alpha(v, alpha.get_nx() - 1, j + dj);
+                    } else {continue;}
+                } else if (i == alpha.get_nx() - 1 && di == 1) {
+                    if (xperiodic) {
+                        alphaneighbor = alpha(v, 0, j + dj);
+                    } else {continue;}
+                } else if (j == 0 && dj == -1) {
+                    if (yperiodic) {
+                        alphaneighbor = alpha(v, i + di, alpha.get_ny() - 1);
+                    } else {continue;}
+                } else if (j == alpha.get_ny() - 1 && dj == 1) {
+                    if (yperiodic) {
+                        alphaneighbor = alpha(v, i + di, 0);
+                    } else {continue;}
+                } else {
+                    alphaneighbor = alpha(v, i + di, j + di);
+                }
+                alphamin = std::min(alphamin, alphaneighbor);
+            }
+        }
+        return alphamin;
+    }
+}
+
+Real compute_alpha_neighbor_min(
+    const Array& alpha,
+    const vijkCoord& coord,
+    const BC_Params& bcparams,
+    bool include_corners,
+    std::size_t ndim
+) {
+    switch (ndim) {
+        case 1:
+            return compute_alpha_1d_neighbor_min(alpha, coord.v, coord.i, bcparams.x_periodic());
+        case 2:
+            return compute_alpha_2d_neighbor_min(
+                alpha, 
+                coord.v, 
+                coord.i, 
+                coord.j,
+                bcparams.x_periodic(),
+                bcparams.y_periodic(),
+                include_corners
+            );
+        case 3:
+            throw std::invalid_argument("compute_alpha_3d_neighbor_min not yet implemented.");
+        default:
+            throw std::invalid_argument("ndim must be 1, 2, or 3.");
+            
+    }
+}

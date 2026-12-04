@@ -11,6 +11,7 @@
 #include "hydro_rhs.hpp"
 #include "mesh.hpp"
 #include "ode.hpp"
+#include "sed.hpp"
 #include "solver.hpp"
 #include "utils.hpp"
 
@@ -297,11 +298,17 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
     Array wnew_pad = get_empty_copy(unew_pad);
     cons_to_prim_array(uold_pad, wold_pad, params.hydro.gamma);
     cons_to_prim_array(unew_pad, wnew_pad, params.hydro.gamma);
-    std::set<std::size_t> out = {};
+    Array alpha;
+
+    // precompute alpha
+    if (scheme.smooth_extrema_detection) {
+        alpha = compute_alpha_array(wold_pad, TROUBLES_NGHOST, ndim);
+    }
 
     const std::size_t ngx = TROUBLES_NGHOST;
     const std::size_t ngy = ndim > 1 ? TROUBLES_NGHOST : 0;
     const std::size_t ngz = ndim > 2 ? TROUBLES_NGHOST : 0;
+    std::set<std::size_t> out = {};
     for (std::size_t i = ngx; i < wold_pad.get_nx() - ngx; i++) {
         for (std::size_t j = ngy; j < wold_pad.get_ny() - ngy; j++) {
             for (std::size_t k = ngz; k < wold_pad.get_nz() - ngz; k++) {
@@ -314,11 +321,17 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                             wnew_pad,
                             {v, i, j, k},
                             params.scheme.tol,
-                            true,
+                            scheme.include_corners,
                             ndim
                     )) {
-                        // smooth extrema detection (SED)
-                        cell_is_troubled = true;
+                        Real alphamin = compute_alpha_neighbor_min(
+                            alpha,
+                            {v, i, j, k},
+                            params.bc,
+                            scheme.include_corners,
+                            ndim
+                        );
+                        cell_is_troubled = alphamin < Real(1);
                         break;
                     }
                 }

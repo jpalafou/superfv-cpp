@@ -24,6 +24,7 @@ namespace {
         std::string         fallback_cascade = "MUSCL0";
         std::size_t         fprint = 0;
         Real                gamma = 1.4;
+        bool                include_corners = true;
         std::size_t         max_steps =  std::numeric_limits<std::size_t>::max();
         std::string         MUSCL_limiter = "moncen";
         bool                NAD = true;
@@ -120,7 +121,8 @@ namespace {
             config.tolerance,
             config.NAD,
             config.PAD,
-            config.SED
+            config.SED,
+            config.include_corners
         );
         return {
             .hydro = hydro,
@@ -164,6 +166,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "fallback_cascade") {input >> config.fallback_cascade;}
         else if (key == "fprint") {input >> config.fprint;}
         else if (key == "gamma") {input >> config.gamma;}
+        else if (key == "include_corners") {input >> std::boolalpha >> config.include_corners;}
         else if (key == "integrator") {input >> config.integrator;}
         else if (key == "max_steps") {input >> config.max_steps;}
         else if (key == "MUSCL_limiter") {input >> config.MUSCL_limiter;}

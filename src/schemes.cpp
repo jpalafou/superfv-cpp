@@ -45,7 +45,8 @@ MOOD_Scheme::MOOD_Scheme(
     Real tolerance,
     bool use_NAD,
     bool use_PAD,
-    bool use_SED
+    bool use_SED,
+    bool include_corners
 ) :
     BaseScheme(base_degree),
     nrev(max_revs),
@@ -53,7 +54,8 @@ MOOD_Scheme::MOOD_Scheme(
     tol(tolerance),
     numerical_admissibility_detection(use_NAD),
     physical_admissibility_detection( use_PAD),
-    smooth_extrema_detection(         use_SED)
+    smooth_extrema_detection(         use_SED),
+    include_corners(include_corners)
 {}
 
 bool MOOD_Scheme::is_MUSCL() const {return BaseScheme::is_MUSCL() && nrev == 0;}

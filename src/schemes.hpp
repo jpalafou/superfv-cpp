@@ -27,6 +27,7 @@ struct MOOD_Scheme : BaseScheme {
     const bool numerical_admissibility_detection = false;
     const bool physical_admissibility_detection  = false;
     const bool smooth_extrema_detection          = false;
+    const bool include_corners = true;
     MOOD_Scheme(std::size_t base_degree, SlopeLimiter limiter);
     MOOD_Scheme(
         std::size_t base_degree, 
@@ -36,7 +37,8 @@ struct MOOD_Scheme : BaseScheme {
         Real tolerance,
         bool use_NAD,
         bool use_PAD,
-        bool use_SED
+        bool use_SED,
+        bool include_corners
     );
     bool is_MUSCL() const;
 };
