@@ -4,7 +4,13 @@
 #include "common.hpp"
 #include "utils.hpp"
 
-Real compute_alpha(Real& ul2, Real& ul1, Real& uc0, Real& ur1, Real& ur2);
+Real compute_alpha(
+    const Real& ul2, 
+    const Real& ul1, 
+    const Real& uc0, 
+    const Real& ur1, 
+    const Real& ur2
+);
 
 Array compute_alpha_array(const Array& upad, std::size_t nghost, std::size_t ndim);
 

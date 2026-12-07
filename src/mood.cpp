@@ -315,24 +315,32 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                 bool cell_is_troubled = false;
                 for (std::size_t v = 0; v < wold_pad.get_nvars(); v++) {
                     // numerical admissibility detection (NAD)
-                    if (scheme.numerical_admissibility_detection && 
-                        !numerical_admissibility_detection(
-                            wold_pad,
-                            wnew_pad,
-                            {v, i, j, k},
-                            params.scheme.tol,
-                            scheme.include_corners,
-                            ndim
-                    )) {
-                        Real alphamin = compute_alpha_neighbor_min(
-                            alpha,
-                            {v, i, j, k},
-                            params.bc,
-                            scheme.include_corners,
-                            ndim
+                    if (scheme.numerical_admissibility_detection) {
+                        bool violates_NAD = !numerical_admissibility_detection(
+                                wold_pad,
+                                wnew_pad,
+                                {v, i, j, k},
+                                params.scheme.tol,
+                                scheme.include_corners,
+                                ndim
                         );
-                        cell_is_troubled = alphamin < Real(1);
-                        break;
+
+                        bool is_smooth_extrema = false;
+                        if (scheme.smooth_extrema_detection) {
+                            Real alphamin = compute_alpha_neighbor_min(
+                                alpha,
+                                {v, i - ngx, j - ngy, k - ngz},
+                                params.bc,
+                                scheme.include_corners,
+                                ndim
+                            );
+                            if (alphamin >= Real(1.0)) {is_smooth_extrema = true;}
+                        }
+
+                        if (violates_NAD && !is_smooth_extrema) {
+                            cell_is_troubled = true;
+                            break;
+                        }
                     }
                 }
                 // physical admissibility detection (PAD)

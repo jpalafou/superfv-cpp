@@ -23,12 +23,12 @@ Real compute_alpha(
     Real dv = 0.5 * central_difference(dul, dur);
 
     Real alpha = 1;
-    if (dv > Real(0)) {
+    if (std::abs(dv) > Real(0)) {
         Real vl = dul - duc;
         Real alphal = -(dv < 0 ? std::max(vl, Real(0)) : std::min(vl, Real(0))) / dv;
 
         Real vr = dur - duc;
-        Real alphar = dv > 0 ? std::max(vr, Real(0)) : std::min(vr, Real(0)) / dv;
+        Real alphar = (dv > 0 ? std::max(vr, Real(0)) : std::min(vr, Real(0))) / dv;
 
         alpha = std::min(std::min(alphal, alphar), alpha);
     }
@@ -62,18 +62,18 @@ namespace {
             for (std::size_t i = 0; i < alpha.get_nx(); i++) {
                 for (std::size_t j = 0; j < alpha.get_ny(); j++) {
                     Real alphax = compute_alpha(
-                        upad(v, i + nghost - 2, j),
-                        upad(v, i + nghost - 1, j),
-                        upad(v, i + nghost    , j),
-                        upad(v, i + nghost + 1, j),
-                        upad(v, i + nghost + 2, j)
+                        upad(v, i + nghost - 2, j + nghost),
+                        upad(v, i + nghost - 1, j + nghost),
+                        upad(v, i + nghost    , j + nghost),
+                        upad(v, i + nghost + 1, j + nghost),
+                        upad(v, i + nghost + 2, j + nghost)
                     );
                     Real alphay = compute_alpha(
-                        upad(v, i, j + nghost - 2),
-                        upad(v, i, j + nghost - 1),
-                        upad(v, i, j + nghost    ),
-                        upad(v, i, j + nghost + 1),
-                        upad(v, i, j + nghost + 2)
+                        upad(v, i + nghost, j + nghost - 2),
+                        upad(v, i + nghost, j + nghost - 1),
+                        upad(v, i + nghost, j + nghost    ),
+                        upad(v, i + nghost, j + nghost + 1),
+                        upad(v, i + nghost, j + nghost + 2)
                     );
                     alpha(v, i, j) = std::min(alphax, alphay);
                 }
@@ -103,6 +103,23 @@ namespace {
         const std::size_t& i,
         bool periodic
     ) {
+        if ((i == 0)) {
+            if (periodic) {
+                return std::min(std::min(alpha(v, alpha.get_nx() - 1), alpha(v, i)), alpha(v, i + 1));
+            } else {
+                return std::min(alpha(v, i), alpha(v, i + 1));
+            }
+        } else if (i == alpha.get_nx() - 1) {
+            if (periodic) {
+                return std::min(std::min(alpha(v, i - 1), alpha(v, i)), alpha(v, 0));
+            } else {
+                return std::min(alpha(v, i - 1), alpha(v, i));
+            }
+        } else {
+            return std::min(std::min(alpha(v, i - 1), alpha(v, i)), alpha(v, i + 1));
+        }
+        
+        
         const Real& alphal = (i == 0 && periodic) ? alpha(v, alpha.get_nx() - 1) : alpha(v, i - 1);
         const Real& alphac = alpha(v, i);
         const Real& alphar = (i == alpha.get_nx() - 1 && periodic) ? alpha(v, 0) : alpha(v, i + 1);
@@ -118,36 +135,30 @@ namespace {
         bool yperiodic,
         bool include_corners
     ) {
-        const Real& alphal = (i == 0 && periodic) ? alpha(v, alpha.get_nx() - 1) : alpha(v, i - 1);
-        const Real& alphac = alpha(v, i);
-        const Real& alphar = (i == alpha.get_nx() - 1 && periodic) ? alpha(v, 0) : alpha(v, i + 1);
-        return std::min(std::min(alphal, alphac), alphar);
-
         Real alphamin = alpha(v, i, j);
         for (int di = -1; di <= 1; di++) {
             for (int dj = -1; dj <= 1; dj++) {
                 if (di == 0 && dj == 0) continue;
-                Real alphaneighbor;
+                if (!include_corners && di != 0 && dj != 0) continue;
+                
+                std::size_t neighbor_i = i;
+                std::size_t neighbor_j = j;
+
                 if (i == 0 && di == -1) {
-                    if (xperiodic) {
-                        alphaneighbor = alpha(v, alpha.get_nx() - 1, j + dj);
-                    } else {continue;}
+                    if (xperiodic) {neighbor_i = alpha.get_nx() - 1;} else {continue;}
                 } else if (i == alpha.get_nx() - 1 && di == 1) {
-                    if (xperiodic) {
-                        alphaneighbor = alpha(v, 0, j + dj);
-                    } else {continue;}
-                } else if (j == 0 && dj == -1) {
-                    if (yperiodic) {
-                        alphaneighbor = alpha(v, i + di, alpha.get_ny() - 1);
-                    } else {continue;}
-                } else if (j == alpha.get_ny() - 1 && dj == 1) {
-                    if (yperiodic) {
-                        alphaneighbor = alpha(v, i + di, 0);
-                    } else {continue;}
+                    if (xperiodic) {neighbor_i = 0;} else {continue;}
                 } else {
-                    alphaneighbor = alpha(v, i + di, j + di);
+                    neighbor_i += di;
                 }
-                alphamin = std::min(alphamin, alphaneighbor);
+                if (j == 0 && dj == -1) {
+                    if (yperiodic) {neighbor_j = alpha.get_ny() - 1;} else {continue;}
+                } else if (j == alpha.get_ny() - 1 && dj == 1) {
+                    if (yperiodic) {neighbor_j = 0;} else {continue;}
+                } else {
+                    neighbor_j += dj;
+                }
+                alphamin = std::min(alphamin, alpha(v, neighbor_i, neighbor_j));
             }
         }
         return alphamin;
