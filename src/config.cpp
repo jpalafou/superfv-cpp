@@ -33,7 +33,9 @@ namespace {
         std::size_t         ny = 1;
         std::size_t         nz = 1;
         std::string         output_dir = "out";
+        Real                P_min = 1e-12;
         bool                PAD = true;
+        Real                rho_min = 1e-12;
         bool                SED = true;
         Real                tolerance = 1e-5;
         std::string         x_lower = "periodic";
@@ -86,7 +88,9 @@ namespace {
 
         const HydroParams hydro{
             .gamma = config.gamma,
-            .cfl = config.cfl
+            .cfl = config.cfl,
+            .rho_min = config.rho_min,
+            .P_min = config.P_min
         };
         const UniformMeshParams mesh{
             .xlim0 = config.xlim0,
@@ -179,7 +183,9 @@ SolverParams read_config(const std::string& path) {
         else if (key == "nz") {input >> config.nz;}
         else if (key == "output_dir") {input >> config.output_dir;}
         else if (key == "p") {input >> config.p;}
+        else if (key == "P_min") {input >> config.P_min;}
         else if (key == "PAD") {input >> std::boolalpha >> config.PAD;}
+        else if (key == "rho_min") {input >> config.rho_min;}
         else if (key == "SED") {input >> std::boolalpha >> config.SED;}
         else if (key == "setup") {input >> config.setup;}
         else if (key == "tolerance") {input >> config.tolerance;}

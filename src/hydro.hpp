@@ -2,7 +2,7 @@
 #include "array.hpp"
 #include "common.hpp"
 
-struct HydroParams{const Real gamma, cfl;};
+struct HydroParams{const Real gamma, cfl, rho_min, P_min;};
 
 struct    Primitives {Real rho, v1, v2, v3, P;};
 struct Conservatives {Real rho, m1, m2, m3, E;};

@@ -325,6 +325,7 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                                 ndim
                         );
 
+                        // smooth extrema detection (SED)
                         bool is_smooth_extrema = false;
                         if (scheme.smooth_extrema_detection) {
                             Real alphamin = compute_alpha_neighbor_min(
@@ -343,7 +344,17 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                         }
                     }
                 }
-                // physical admissibility detection (PAD)
+                
+                if (!cell_is_troubled) {
+                    // physical admissibility detection (PAD)
+                    if (scheme.physical_admissibility_detection) {
+                        if (
+                               wnew_pad(0, i, j, k) < params.hydro.rho_min
+                            || wnew_pad(4, i, j, k) < params.hydro.P_min
+                        ) {cell_is_troubled = true;}
+                    }
+                }
+
                 if (cell_is_troubled) {
                     out.insert(index3dto1d({i - ngx, j - ngy, k - ngz}, params.mesh.ny, params.mesh.nz));
                 }
