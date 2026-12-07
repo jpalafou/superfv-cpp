@@ -32,19 +32,13 @@ Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const st
 
     if (ngl == 1) {
         for (size_t i = 0; i < meshparams.nx; i++) {
-            Primitives primitive_cell{
-                ic_func(mesh.x_centers()[i], 0.0, 0.0, Variable::rho, ndim, params, setup),
-                ic_func(mesh.x_centers()[i], 0.0, 0.0,  Variable::vx, ndim, params, setup),
-                ic_func(mesh.x_centers()[i], 0.0, 0.0,  Variable::vy, ndim, params, setup),
-                ic_func(mesh.x_centers()[i], 0.0, 0.0,  Variable::vz, ndim, params, setup),
-                ic_func(mesh.x_centers()[i], 0.0, 0.0,   Variable::P, ndim, params, setup)
-            };
+            const Primitives primitive_cell = ic_func(mesh.x_centers()[i], 0.0, 0.0, ndim, params, setup);
             Conservatives conservative_cell = prim_to_cons(primitive_cell, gamma);
-            out(0, i) = conservative_cell.rho;
-            out(1, i) = conservative_cell.m1;
-            out(2, i) = conservative_cell.m2;
-            out(3, i) = conservative_cell.m3;
-            out(4, i) = conservative_cell.E;
+            out(cons::rho, i) = conservative_cell.rho;
+            out(cons::mx, i) = conservative_cell.m1;
+            out(cons::my, i) = conservative_cell.m2;
+            out(cons::mz, i) = conservative_cell.m3;
+            out(cons::E, i) = conservative_cell.E;
         }
         return out;
     }
@@ -59,13 +53,7 @@ Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const st
         for (size_t q = 0; q < ngl; q++) {
             Real x = mesh.x_centers()[i] + (quadrature.x[q] * hx / (Real{2}));
             Real w = quadrature.w[q] / Real{2};
-            Primitives primitive_node{
-                ic_func(x, 0.0, 0.0, Variable::rho, ndim, params, setup),
-                ic_func(x, 0.0, 0.0,  Variable::vx, ndim, params, setup),
-                ic_func(x, 0.0, 0.0,  Variable::vy, ndim, params, setup),
-                ic_func(x, 0.0, 0.0,  Variable::vz, ndim, params, setup),
-                ic_func(x, 0.0, 0.0,   Variable::P, ndim, params, setup)
-            };
+            const Primitives primitive_node = ic_func(x, 0.0, 0.0, ndim, params, setup);
             Conservatives conservative_node = prim_to_cons(primitive_node, gamma);
             rho_ave += w * conservative_node.rho;
             mx_ave  += w * conservative_node.m1;
@@ -73,11 +61,11 @@ Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const st
             mz_ave  += w * conservative_node.m3;
             E_ave   += w * conservative_node.E;
         }
-        out(0, i) = rho_ave;
-        out(1, i) =  mx_ave;
-        out(2, i) =  my_ave;
-        out(3, i) =  mz_ave;
-        out(4, i) =   E_ave;
+        out(cons::rho, i) = rho_ave;
+        out(cons::mx, i) =  mx_ave;
+        out(cons::my, i) =  my_ave;
+        out(cons::mz, i) =  mz_ave;
+        out(cons::E, i) =   E_ave;
     }
 
     return out;

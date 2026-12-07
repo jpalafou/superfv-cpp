@@ -1,19 +1,20 @@
 #include <iostream>
 #include "array.hpp"
 #include "config.hpp"
+#include "hydro.hpp"
 #include "solver.hpp"
 
 void print_1d_array(Array& arr) {
     std::cout <<         "rho: ";
-    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(0, i) << ", ";}
-    std::cout << "\n" << " vx: ";
-    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(1, i) << ", ";}
-    std::cout << "\n" << " vy: ";
-    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(2, i) << ", ";}
-    std::cout << "\n" << " vz: ";
-    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(3, i) << ", ";}
-    std::cout << "\n" << "  P: ";
-    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(4, i) << ", ";}
+    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(cons::rho, i) << ", ";}
+    std::cout << "\n" << " mx: ";
+    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(cons::mx, i) << ", ";}
+    std::cout << "\n" << " my: ";
+    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(cons::my, i) << ", ";}
+    std::cout << "\n" << " mz: ";
+    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(cons::mz, i) << ", ";}
+    std::cout << "\n" << "  E: ";
+    for (std::size_t i = 0; i < arr.get_nx(); ++i) {std::cout << arr(cons::E, i) << ", ";}
     std::cout << "\n";
 }
 

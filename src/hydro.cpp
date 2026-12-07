@@ -49,14 +49,16 @@ void cons_to_prim_array(const Array& u, Array& w, Real gamma) {
         for (std::size_t j = 0; j < u.get_ny(); j++) {
             for (std::size_t k = 0; k < u.get_nz(); k++) {
                 Primitives wcell = cons_to_prim(
-                        {u(0, i, j, k), u(1, i, j, k), u(2, i, j, k), u(3, i, j, k), u(4, i, j, k)},
-                        gamma
+                    {u(cons::rho, i, j, k),
+                     u(cons::mx, i, j, k), u(cons::my, i, j, k), u(cons::mz, i, j, k),
+                     u(cons::E, i, j, k)},
+                    gamma
                 );
-                w(0, i, j, k) = wcell.rho;
-                w(1, i, j, k) = wcell.v1;
-                w(2, i, j, k) = wcell.v2;
-                w(3, i, j, k) = wcell.v3;
-                w(4, i, j, k) = wcell.P;
+                w(prim::rho, i, j, k) = wcell.rho;
+                w(prim::vx, i, j, k) = wcell.v1;
+                w(prim::vy, i, j, k) = wcell.v2;
+                w(prim::vz, i, j, k) = wcell.v3;
+                w(prim::P, i, j, k) = wcell.P;
             }
         }
     }

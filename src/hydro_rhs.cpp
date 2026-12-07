@@ -49,18 +49,26 @@ namespace{
 
         for (size_t i = 0; i < f.get_nx(); i++) {
             size_t iadj = i + nghost - 1;
-            Conservatives interp1{ur(0, iadj), ur(1, iadj), ur(2, iadj), ur(3, iadj), ur(4, iadj)};
+            Conservatives interp1{
+                ur(cons::rho, iadj),
+                ur(cons::mx, iadj), ur(cons::my, iadj), ur(cons::mz, iadj),
+                ur(cons::E, iadj)
+            };
             iadj++;
-            Conservatives interp2{ul(0, iadj), ul(1, iadj), ul(2, iadj), ul(3, iadj), ul(4, iadj)};
+            Conservatives interp2{
+                ul(cons::rho, iadj),
+                ul(cons::mx, iadj), ul(cons::my, iadj), ul(cons::mz, iadj),
+                ul(cons::E, iadj)
+            };
             Primitives wl = cons_to_prim(interp1, gamma);
             Primitives wr = cons_to_prim(interp2, gamma);
             Conservatives numflux = llf(wl, wr, gamma);
 
-            f(0, i) = numflux.rho;
-            f(1, i) = numflux.m1;
-            f(2, i) = numflux.m2;
-            f(3, i) = numflux.m3;
-            f(4, i) = numflux.E;
+            f(cons::rho, i) = numflux.rho;
+            f(cons::mx, i) = numflux.m1;
+            f(cons::my, i) = numflux.m2;
+            f(cons::mz, i) = numflux.m3;
+            f(cons::E, i) = numflux.E;
         }
     }
 }
@@ -122,16 +130,24 @@ namespace {
 
         for (size_t i = 0; i < f.get_nx(); i++) {
             size_t iadj = i + nghost - 1;
-            Primitives interp1{wr(0, iadj), wr(1, iadj), wr(2, iadj), wr(3, iadj), wr(4, iadj)};
+            Primitives interp1{
+                wr(prim::rho, iadj),
+                wr(prim::vx, iadj), wr(prim::vy, iadj), wr(prim::vz, iadj),
+                wr(prim::P, iadj)
+            };
             iadj++;
-            Primitives interp2{wl(0, iadj), wl(1, iadj), wl(2, iadj), wl(3, iadj), wl(4, iadj)};
+            Primitives interp2{
+                wl(prim::rho, iadj),
+                wl(prim::vx, iadj), wl(prim::vy, iadj), wl(prim::vz, iadj),
+                wl(prim::P, iadj)
+            };
             Conservatives numflux = llf(interp1, interp2, gamma);
 
-            f(0, i) = numflux.rho;
-            f(1, i) = numflux.m1;
-            f(2, i) = numflux.m2;
-            f(3, i) = numflux.m3;
-            f(4, i) = numflux.E;
+            f(cons::rho, i) = numflux.rho;
+            f(cons::mx, i) = numflux.m1;
+            f(cons::my, i) = numflux.m2;
+            f(cons::mz, i) = numflux.m3;
+            f(cons::E, i) = numflux.E;
         }
     }
 }
@@ -255,7 +271,11 @@ namespace {
     Real compute_1d_dt(const Array& u, Real cfl, Real gamma, Real hx) {
         Real max_speed_over_length = 0.0;
         for (size_t i = 0; i < u.get_nx(); i++) {
-            Conservatives cons{u(0, i), u(1, i), u(2, i), u(3, i), u(4, i)};
+            Conservatives cons{
+                u(cons::rho, i),
+                u(cons::mx, i), u(cons::my, i), u(cons::mz, i),
+                u(cons::E, i)
+            };
             Primitives prim = cons_to_prim(cons, gamma);
             Real s = prim_to_cs(prim, gamma);
             s += std::abs(prim.v1);
@@ -270,7 +290,11 @@ namespace {
         Real max_speed_over_length_sum = 0.0;
         for (size_t i = 0; i < u.get_nx(); i++) {
             for (size_t j = 0; j < u.get_ny(); j++) {
-                Conservatives cons{u(0, i, j), u(1, i, j), u(2, i, j), u(3, i, j), u(4, i, j)};
+                Conservatives cons{
+                    u(cons::rho, i, j),
+                    u(cons::mx, i, j), u(cons::my, i, j), u(cons::mz, i, j),
+                    u(cons::E, i, j)
+                };
                 Primitives prim = cons_to_prim(cons, gamma);
                 Real cs = prim_to_cs(prim, gamma);
                 Real speed_over_length_sum = (std::abs(prim.v1) + cs) / hx;
@@ -290,12 +314,12 @@ namespace {
         for (size_t i = 0; i < u.get_nx(); i++) {
             for (size_t j = 0; j < u.get_ny(); j++) {
                 for (size_t k = 0; k < u.get_nz(); k++) {
-                    Real rho = u(0, i, j, k);
-                    Real  mx = u(1, i, j, k);
-                    Real  my = u(2, i, j, k);
-                    Real  mz = u(3, i, j, k);
-                    Real   P = u(4, i, j, k);
-                    Conservatives cons{rho, mx, my, mz, P};
+                    Real rho = u(cons::rho, i, j, k);
+                    Real  mx = u(cons::mx, i, j, k);
+                    Real  my = u(cons::my, i, j, k);
+                    Real  mz = u(cons::mz, i, j, k);
+                    Real   E = u(cons::E, i, j, k);
+                    Conservatives cons{rho, mx, my, mz, E};
                     Primitives prim = cons_to_prim(cons, gamma);
                     Real cs = prim_to_cs(prim, gamma);
                     Real speed_over_length_sum =   (std::abs(prim.v1) + cs) / hx;

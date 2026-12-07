@@ -12,6 +12,7 @@
 #include <vector>
 #include "array.hpp"
 #include "common.hpp"
+#include "hydro.hpp"
 #include "utils.hpp"
 
 StepSummary get_step_summary(const Array& u, size_t step_number, Real t) {
@@ -20,13 +21,13 @@ StepSummary get_step_summary(const Array& u, size_t step_number, Real t) {
         for (size_t j = 0; j < u.get_ny(); j++) {
             for (size_t k = 0; k < u.get_nz(); k++) {
                 // update step summary
-                if (u(0, i, j, k) > out.rhomax){
-                    out.rhomax = u(0, i, j, k);
+                if (u(cons::rho, i, j, k) > out.rhomax){
+                    out.rhomax = u(cons::rho, i, j, k);
                 };
-                if (u(0, i, j, k) < out.rhomin){
-                    out.rhomin = u(0, i, j, k);
+                if (u(cons::rho, i, j, k) < out.rhomin){
+                    out.rhomin = u(cons::rho, i, j, k);
                 };
-                out.Etotal += u(4, i, j, k);
+                out.Etotal += u(cons::E, i, j, k);
             }
         }
     }

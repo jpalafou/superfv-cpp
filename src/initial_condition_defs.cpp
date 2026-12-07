@@ -8,7 +8,7 @@ void validate_params(const std::vector<Real>& params, size_t n) {
     if (!params.empty() && params.size() != n) {throw std::invalid_argument("params must be empty or have correct length.");}
 }
 
-Real sinus(Real x, Real y, Real z, Variable v, size_t ndim, const std::vector<Real>& params) {
+Primitives sinus(Real x, Real y, Real z, size_t ndim, const std::vector<Real>& params) {
     validate_params(params, 6);
     Real rho_max, rho_min, uniform_vx, uniform_vy, uniform_vz, uniform_P;
     if (params.empty()) {
@@ -26,28 +26,15 @@ Real sinus(Real x, Real y, Real z, Variable v, size_t ndim, const std::vector<Re
         uniform_vz = params[4];
         uniform_P  = params[5];
     }
-    switch (v) {
-        case Variable::rho: {
-            Real r;
-            if      (ndim == 1) {r = x;}
-            else if (ndim == 2) {r = x + y;}
-            else                {r = x + y + z;}
-            return rho_min + (rho_max - rho_min) * (Real{0.5} * std::sin(Real{2} * Real{std::numbers::pi} * r) + Real{0.5});
-        }
-        case Variable::vx:
-            return uniform_vx;
-        case Variable::vy:
-            return uniform_vy;
-        case Variable::vz:
-            return uniform_vz;
-        case Variable::P:
-            return uniform_P;
-        default:
-            throw std::invalid_argument("invalid Variable for sinus ic.");
-    }
+    Real r;
+    if      (ndim == 1) {r = x;}
+    else if (ndim == 2) {r = x + y;}
+    else                {r = x + y + z;}
+    const Real rho = rho_min + (rho_max - rho_min) * (Real{0.5} * std::sin(Real{2} * Real{std::numbers::pi} * r) + Real{0.5});
+    return {rho, uniform_vx, uniform_vy, uniform_vz, uniform_P};
 }
 
-Real square(Real x, Real y, Real z, Variable v, size_t ndim, const std::vector<Real>& params) {
+Primitives square(Real x, Real y, Real z, size_t ndim, const std::vector<Real>& params) {
     validate_params(params, 6);
     Real rho_max, rho_min, uniform_vx, uniform_vy, uniform_vz, uniform_P;
     if (params.empty()) {
@@ -65,36 +52,19 @@ Real square(Real x, Real y, Real z, Variable v, size_t ndim, const std::vector<R
         uniform_vz = params[4];
         uniform_P  = params[5];
     }
-    switch (v) {
-        case Variable::rho: {
-            bool inside_x =                           x > 0.25 && x < 0.75;
-            bool inside_y = (ndim >= 2) ? inside_x && y > 0.25 && y < 0.75 : true;
-            bool inside_z = (ndim == 3) ? inside_y && z > 0.25 && z < 0.75 : true;
-            if (inside_x && inside_y && inside_z) {
-                return rho_max;
-            } else {
-                return rho_min;
-            }
-        }
-        case Variable::vx:
-            return uniform_vx;
-        case Variable::vy:
-            return uniform_vy;
-        case Variable::vz:
-            return uniform_vz;
-        case Variable::P:
-            return uniform_P;
-        default:
-            throw std::invalid_argument("invalid Variable for sinus ic.");
-    }
+    const bool inside_x = x > 0.25 && x < 0.75;
+    const bool inside_y = ndim < 2 || (y > 0.25 && y < 0.75);
+    const bool inside_z = ndim != 3 || (z > 0.25 && z < 0.75);
+    const Real rho = inside_x && inside_y && inside_z ? rho_max : rho_min;
+    return {rho, uniform_vx, uniform_vy, uniform_vz, uniform_P};
 }
 
-Real ic_func(Real x, Real y, Real z, Variable v, size_t ndim, const std::vector<Real>& params, Setup setup) {
+Primitives ic_func(Real x, Real y, Real z, size_t ndim, const std::vector<Real>& params, Setup setup) {
     switch (setup) {
         case Setup::SINUS:
-            return  sinus(x, y, z, v, ndim, params);
+            return  sinus(x, y, z, ndim, params);
         case Setup::SQUARE:
-            return square(x, y, z, v, ndim, params);
+            return square(x, y, z, ndim, params);
         default:
             throw std::invalid_argument("invalid Setup.");
     }
