@@ -22,7 +22,7 @@ Real compute_alpha(
     Real dur = central_difference(uc0, ur2);
     Real dv = 0.5 * central_difference(dul, dur);
 
-    Real alpha = 1;
+    Real alpha = 0;
     if (std::abs(dv) > Real(0)) {
         Real vl = dul - duc;
         Real alphal = -(dv < 0 ? std::max(vl, Real(0)) : std::min(vl, Real(0))) / dv;
