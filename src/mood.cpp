@@ -169,7 +169,8 @@ namespace {
         const std::set<std::size_t>& troubled_cells,
         const UniformMeshParams& meshparams,
         const BC_Params& bcparams,
-        std::size_t n_fallback_schemes
+        std::size_t n_fallback_schemes,
+        bool& degraded_at_least_one_cell
     ) {
         const std::size_t& ndim = meshparams.ndim();
         std::map<std::size_t, int> degraded_x_interfaces, degraded_y_interfaces, degraded_z_interfaces;
@@ -183,6 +184,7 @@ namespace {
             if (cascade_array(0, i, j, k) < max_fallback_idx) {
                 std::vector<int> old_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bcparams);
                 cascade_array(0, i, j, k) += 1;
+                if (!degraded_at_least_one_cell) {degraded_at_least_one_cell = true;}
                 std::vector<int> new_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bcparams);
                 if (new_levels[0] > old_levels[0]) {
                     degraded_x_interfaces[idx] = new_levels[0];
@@ -232,10 +234,6 @@ namespace {
             }
         }
         return {degraded_x_interfaces, degraded_y_interfaces, degraded_z_interfaces};
-    }
-
-    bool check_empty_degraded_interfaces(const InterfaceFallbackLevels& degraded_interfaces) {
-        return (degraded_interfaces.x.empty()&& degraded_interfaces.y.empty() && degraded_interfaces.z.empty());
     }
 
     void update_fallback_fluxes(
@@ -424,10 +422,18 @@ void mood_loop(const Array& uold, Array& f, Array& g, Array& h, const SolverPara
     for (std::size_t i = 0; i < params.scheme.nrev; i++) {
         update_candidate_solution(uold, unew, f, g, h, dt, params.mesh);
         std::set<std::size_t> troubled_cells = detect_troubled_cells(uold, unew, params);
+
+        bool degraded_at_least_one_cell = false;
         InterfaceFallbackLevels degraded_interfaces = update_cascade_array_and_get_degraded_interfaces(
-            cascade_array, troubled_cells, params.mesh, params.bc, params.scheme.fallback_schemes.size()
+            cascade_array,
+            troubled_cells,
+            params.mesh,
+            params.bc,
+            params.scheme.fallback_schemes.size(),
+            degraded_at_least_one_cell
         );
-        if (check_empty_degraded_interfaces(degraded_interfaces)) {break;}
+        if (!degraded_at_least_one_cell) {break;}
+
         update_fallback_fluxes(fallback_fluxes, cascade_array, uold, params);
         revise_fluxes(f, g, h, fallback_fluxes, degraded_interfaces, params.mesh);
     }
