@@ -3,23 +3,30 @@
 #include <stdexcept>
 
 namespace {
-    std::vector<BaseScheme> make_fallback_schemes(std::size_t p, FallbackCascade cascade, SlopeLimiter limiter) {
+    std::vector<BaseScheme> make_fallback_schemes(std::size_t p, FallbackCascade cascade, SlopeLimiter limiter, std::size_t nrev) {
+        if (nrev == 0) {return {};}
         if (p < 1 && cascade != FallbackCascade::none) {throw std::invalid_argument("need p > 0 for fallback cascade.");}
+        std::vector<BaseScheme> out;
         switch (cascade) {
             case FallbackCascade::none:
-                return {};
+                break;
             case FallbackCascade::full: {
-                std::vector<BaseScheme> schemes;
-                for (std::size_t degree = p; degree > 0; --degree) {schemes.emplace_back(degree - 1);}
-                return schemes;
+                for (std::size_t degree = p; degree > 0; --degree) {out.emplace_back(degree - 1);}
+                break;
             }
             case FallbackCascade::MUSCL:
-                return {BaseScheme{limiter}};
+                out.emplace_back(limiter);
+                break;
             case FallbackCascade::MUSCL0:
-                return {BaseScheme{limiter}, BaseScheme{0}};
+                out.emplace_back(limiter);
+                out.emplace_back(0);
+                break;
             default:
                 throw std::invalid_argument("unknown fallback cascade");
+                break;
         }
+        if (nrev < out.size()) {throw std::invalid_argument("fewer revisions than fallback schemes.");}
+        return out;
     }
 }
 
@@ -50,7 +57,7 @@ MOOD_Scheme::MOOD_Scheme(
 ) :
     BaseScheme(base_degree),
     nrev(max_revs),
-    fallback_schemes(max_revs > 0 ? make_fallback_schemes(base_degree, cascade, limiter) : std::vector<BaseScheme>{}),
+    fallback_schemes(make_fallback_schemes(base_degree, cascade, limiter, max_revs)),
     tol(tolerance),
     numerical_admissibility_detection(use_NAD),
     physical_admissibility_detection( use_PAD),

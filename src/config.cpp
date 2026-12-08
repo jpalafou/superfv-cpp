@@ -21,7 +21,7 @@ namespace {
         // optional config members and their defaults.
         Real                cfl = 0.8;
         bool                clip_last_dt = true;
-        std::string         fallback_cascade = "MUSCL0";
+        std::string         fallback_cascade = "MUSCL";
         std::size_t         fprint = 0;
         Real                gamma = 1.4;
         bool                include_corners = true;
