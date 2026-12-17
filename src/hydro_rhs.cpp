@@ -24,7 +24,7 @@ namespace {
 }
 
 namespace{
-    void update_1d_WENO_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
+    void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
         Array ul = get_empty_copy(upad);
         Array ur = get_empty_copy(upad);
         Stencil  left = conservative_interpolation::get(Position::left,  p);
@@ -73,7 +73,7 @@ namespace{
     }
 }
 
-void update_WENO_fluxes(
+void update_polynomial_fluxes(
     const Array& u, 
     Array& f, 
     Array& g, 
@@ -86,7 +86,7 @@ void update_WENO_fluxes(
     Array upad = get_bc_padded_u(u, bcparams, ndim);
     switch (ndim) {
         case 1:
-            update_1d_WENO_fluxes(upad, f, scheme.p, bcparams.nghost, hydroparams.gamma);
+            update_1d_polynomial_fluxes(upad, f, scheme.p, bcparams.nghost, hydroparams.gamma);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -194,7 +194,7 @@ void update_fluxes(
     if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none)) { // hancock check should go here
         update_MUSCL_fluxes(u, f, g, h, scheme, bcparams, hydroparams, ndim, dt);
     } else {
-        update_WENO_fluxes( u, f, g, h, scheme, bcparams, hydroparams, ndim);
+        update_polynomial_fluxes(u, f, g, h, scheme, bcparams, hydroparams, ndim);
     }
     return;
 }

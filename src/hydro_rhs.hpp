@@ -9,7 +9,7 @@
 
 struct SolverParams;
 
-void update_WENO_fluxes(
+void update_polynomial_fluxes(
     const Array& u, 
     Array& f, 
     Array& g, 
