@@ -30,7 +30,7 @@ Real compute_alpha(
         Real vr = dur - duc;
         Real alphar = (dv > 0 ? std::max(vr, Real(0)) : std::min(vr, Real(0))) / dv;
 
-        alpha = std::min(std::min(alphal, alphar), alpha);
+        alpha = std::min({alphal, alphar, Real{1}});
     }
     return alpha;
 }

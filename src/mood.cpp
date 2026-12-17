@@ -299,8 +299,8 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
     Array alpha;
 
     // precompute alpha
-    if (scheme.smooth_extrema_detection) {
-        alpha = compute_alpha_array(wold_pad, TROUBLES_NGHOST, ndim);
+    if (scheme.numerical_admissibility_detection && scheme.smooth_extrema_detection) {
+        alpha = compute_alpha_array(wnew_pad, TROUBLES_NGHOST, ndim);
     }
 
     const std::size_t ngx = TROUBLES_NGHOST;
