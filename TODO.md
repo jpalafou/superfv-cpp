@@ -1,13 +1,10 @@
-[x] `clip_last_dt` parameter: boolean
-[x] `fprint` parameter: frequency at which a step summary is printed to the command line
-        `fprint=0`: print nothing
-        `fprint=1`: print every step
-        `fprint=n>1` print every n steps, but always print last step
-[x] `nout` parameter: number of outputs to write to disk. requires code for writing conservative cell averages `u` to disk
-        `nout=0`: no output
-        `nout=1`: write output from last step only
-        `nout=2`: write output from initial condition and last step
-        `nout>2`: write output from linspace of steps from `t=0` to `t=tstop`
-[x] add mesh to snapshot
-[ ] `std::size_t compute_nghost(std::size_t p)`
-[ ] `struct SchemeParams {const std::size_t p; const std::size_t nrev};`
+# TODO
+
+- [ ] **Highest priority: run the a posteriori finite-volume solver on a GPU**, including reconstruction, fluxes, Runge–Kutta stages, troubled-cell detection, and MOOD flux revisions. Defer the CUDA or Kokkos decision.
+- [ ] Implement magnetohydrodynamics (MHD) in the a posteriori finite-volume solver, including magnetic-field evolution and control of the divergence constraint during MOOD fallback.
+- [ ] Add passive scalars. Evolve the conservative cell averages of `ρX` and use the same face fallback level for scalar and hydro fluxes.
+- [ ] Compute the required ghost depth from the scheme configuration, including reconstruction and fallbacks. Consider tracking the remaining valid layers through stencil operations so each routine can check its input depth.
+- [ ] Design an easy way for users to supply problem-specific ICs and BCs. Leave the API open. Keep generic periodic and outflow boundaries selectable in the solver config. Account for conservative cell averaging of prescribed profiles, RK stage time, and mixed boundaries on a single side.
+- [ ] Complete the 2D and 3D polynomial and MUSCL fluxes and the corresponding cell-average initialization. Finish 3D boundary fills and smooth-extrema detection. For 3D numerical admissibility detection with corners disabled, use only face neighbors.
+- [ ] Validate with classic problems using conservative snapshots. Run the 1D periodic sine wave for one period, add the Sod shock tube with outflow boundaries, and use double Mach reflection to exercise a moving prescribed shock and a partially reflecting wall in 2D.
+
