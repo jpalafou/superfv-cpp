@@ -1,9 +1,11 @@
+#include "stencils.hpp"
+
 #include <cstddef>
 #include <initializer_list>
 #include <stdexcept>
 #include <vector>
+
 #include "common.hpp"
-#include "stencils.hpp"
 
 Stencil::Stencil(          std::vector<Real> weights_vector) : weights(weights_vector) {};
 Stencil::Stencil(std::initializer_list<Real>         values) :         weights(values) {};

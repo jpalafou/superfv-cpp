@@ -1,6 +1,11 @@
 #include "schemes.hpp"
 
+#include <cstddef>
 #include <stdexcept>
+#include <vector>
+
+#include "common.hpp"
+#include "muscl.hpp"
 
 namespace {
     std::vector<BaseScheme> make_fallback_schemes(std::size_t p, FallbackCascade cascade, SlopeLimiter limiter, std::size_t nrev) {

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <stdexcept>
+
 #include "common.hpp"
 
 // ArrayBase implementation

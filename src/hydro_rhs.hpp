@@ -1,11 +1,11 @@
 #pragma once
+
 #include "array.hpp"
 #include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "hydro.hpp"
 #include "mesh.hpp"
 #include "schemes.hpp"
-#include "solver.hpp"
 
 struct SolverParams;
 

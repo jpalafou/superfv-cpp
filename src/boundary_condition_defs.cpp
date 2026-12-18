@@ -4,7 +4,13 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+
+#include "array.hpp"
 #include "boundary_conditions.hpp"
+#include "common.hpp"
+#include "hydro.hpp"
+#include "utils.hpp"
 
 Primitives double_mach_inflow(const xyzCoord&, Real) {
     return {8, Real{8.25} * std::cos(std::numbers::pi_v<Real> / Real{6}), -4.125, 0, 116.5};

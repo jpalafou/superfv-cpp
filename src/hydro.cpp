@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
+
 #include "array.hpp"
 #include "common.hpp"
 

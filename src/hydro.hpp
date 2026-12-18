@@ -1,5 +1,7 @@
 #pragma once
+
 #include <cstddef>
+
 #include "array.hpp"
 #include "common.hpp"
 

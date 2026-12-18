@@ -1,6 +1,8 @@
 #include "mesh.hpp"
 
+#include <cstddef>
 #include <vector>
+
 #include "common.hpp"
 #include "utils.hpp"
 

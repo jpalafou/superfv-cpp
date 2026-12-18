@@ -2,8 +2,8 @@
 
 #include <cstddef>
 #include <stdexcept>
-#include <tuple>
 #include <vector>
+
 #include "common.hpp"
 
 ijkCoord index1dto3d(std::size_t idx, std::size_t ny, std::size_t nz) {

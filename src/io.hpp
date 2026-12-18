@@ -1,9 +1,11 @@
 #pragma once
+
 #include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <limits>
 #include <vector>
+
 #include "array.hpp"
 #include "common.hpp"
 #include "mesh.hpp"

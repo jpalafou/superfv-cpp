@@ -2,10 +2,12 @@
 
 #include <cstddef>
 #include <vector>
+
 #include "array.hpp"
 #include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "hydro_rhs.hpp"
+#include "initial_condition_defs.hpp"
 #include "initial_conditions.hpp"
 #include "io.hpp"
 #include "mesh.hpp"

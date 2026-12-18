@@ -1,16 +1,22 @@
 #include "mood.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <map>
+#include <set>
 #include <stdexcept>
-#include <tuple>
 #include <utility>
+#include <vector>
+
 #include "array.hpp"
 #include "boundary_conditions.hpp"
+#include "common.hpp"
 #include "hydro.hpp"
 #include "hydro_rhs.hpp"
 #include "mesh.hpp"
 #include "ode.hpp"
+#include "schemes.hpp"
 #include "sed.hpp"
 #include "solver.hpp"
 #include "utils.hpp"

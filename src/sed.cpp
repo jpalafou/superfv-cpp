@@ -1,10 +1,14 @@
 #include "sed.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <stdexcept>
+
 #include "array.hpp"
+#include "boundary_conditions.hpp"
 #include "common.hpp"
+#include "utils.hpp"
 
 namespace {
     Real central_difference(const Real& ul, const Real& ur) {return Real{0.5} * (ur - ul);}

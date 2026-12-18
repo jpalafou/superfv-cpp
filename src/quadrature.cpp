@@ -1,5 +1,13 @@
-#include <stdexcept>
 #include "quadrature.hpp"
+
+#include <cstddef>
+#include <functional>
+#include <stdexcept>
+
+#include "common.hpp"
+#include "hydro.hpp"
+#include "mesh.hpp"
+#include "utils.hpp"
 
 namespace gauss_legendre {
     const Quadrature& get(size_t n) {

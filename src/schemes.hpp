@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <vector>
+
 #include "common.hpp"
 #include "muscl.hpp"
-
 
 enum class FallbackCascade {none, full, MUSCL, MUSCL0};
 

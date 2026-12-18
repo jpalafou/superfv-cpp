@@ -1,6 +1,8 @@
 #include "initial_conditions.hpp"
 
+#include <cstddef>
 #include <stdexcept>
+
 #include "array.hpp"
 #include "common.hpp"
 #include "hydro.hpp"

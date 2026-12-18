@@ -1,7 +1,10 @@
 #pragma once
+
 #include <string_view>
 #include <variant>
+
 #include "array.hpp"
+#include "common.hpp"
 #include "hydro.hpp"
 #include "utils.hpp"
 

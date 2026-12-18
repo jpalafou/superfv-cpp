@@ -1,6 +1,8 @@
 #include "sweep.hpp"
 
+#include <cstddef>
 #include <stdexcept>
+
 #include "array.hpp"
 #include "common.hpp"
 #include "stencils.hpp"

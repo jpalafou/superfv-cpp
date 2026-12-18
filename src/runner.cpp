@@ -1,4 +1,6 @@
+#include <cstddef>
 #include <iostream>
+
 #include "array.hpp"
 #include "config.hpp"
 #include "hydro.hpp"

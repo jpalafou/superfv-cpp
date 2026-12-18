@@ -2,11 +2,21 @@
 
 #include <cstddef>
 #include <fstream>
+#include <ios>
 #include <limits>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+
+#include "boundary_conditions.hpp"
+#include "common.hpp"
+#include "hydro.hpp"
 #include "io.hpp"
+#include "mesh.hpp"
+#include "muscl.hpp"
+#include "ode.hpp"
+#include "schemes.hpp"
+#include "solver.hpp"
 
 namespace {
     struct Config {

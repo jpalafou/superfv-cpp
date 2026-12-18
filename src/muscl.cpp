@@ -1,8 +1,9 @@
 #include "muscl.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 #include <cmath>
+#include <stdexcept>
+
 #include "common.hpp"
 
 Real get_sign(const Real& x) {return x < Real{0} ? -1 : 1;}

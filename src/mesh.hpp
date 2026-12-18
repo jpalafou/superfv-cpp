@@ -1,6 +1,8 @@
 #pragma once
+
 #include <cstddef>
 #include <vector>
+
 #include "common.hpp"
 
 struct UniformMeshParams {

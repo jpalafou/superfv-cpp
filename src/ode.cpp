@@ -1,9 +1,13 @@
 #include "ode.hpp"
 
+#include <cstddef>
 #include <stdexcept>
+
 #include "array.hpp"
+#include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "hydro_rhs.hpp"
+#include "mesh.hpp"
 #include "solver.hpp"
 
 void update_unew(const Array& uold, const Array& dudt, Array& unew, Real dt) {

@@ -4,6 +4,11 @@
 #include <numbers>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+
+#include "common.hpp"
+#include "hydro.hpp"
+#include "utils.hpp"
 
 Primitives sinus_1d(const xyzCoord& x) {
     const Real wave = std::sin(Real{2} * std::numbers::pi_v<Real> * x.x);

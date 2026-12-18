@@ -2,7 +2,15 @@
 
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <stdexcept>
+#include <variant>
+
+#include "array.hpp"
+#include "boundary_condition_defs.hpp"
+#include "common.hpp"
+#include "hydro.hpp"
+#include "mesh.hpp"
 #include "quadrature.hpp"
 #include "utils.hpp"
 

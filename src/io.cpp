@@ -6,13 +6,16 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <ios>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
 #include "array.hpp"
 #include "common.hpp"
 #include "hydro.hpp"
+#include "mesh.hpp"
 #include "utils.hpp"
 
 StepSummary get_step_summary(const Array& u, size_t step_number, Real t) {

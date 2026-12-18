@@ -1,8 +1,14 @@
 #pragma once
+
 #include <cstddef>
 #include <string>
+
+#include "array.hpp"
 #include "boundary_condition_defs.hpp"
+#include "common.hpp"
+#include "hydro.hpp"
 #include "mesh.hpp"
+#include "utils.hpp"
 
 enum Direction {x, y, z};
 enum Boundary {lower, upper};

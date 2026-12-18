@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstddef>
+
+#include "array.hpp"
 #include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "utils.hpp"

@@ -1,9 +1,10 @@
 #include "hydro_rhs.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
+#include <cstddef>
 #include <stdexcept>
+
 #include "array.hpp"
 #include "boundary_conditions.hpp"
 #include "common.hpp"
@@ -11,8 +12,10 @@
 #include "mesh.hpp"
 #include "mood.hpp"
 #include "muscl.hpp"
+#include "ode.hpp"
 #include "riemann_solver.hpp"
 #include "schemes.hpp"
+#include "solver.hpp"
 #include "stencils.hpp"
 #include "sweep.hpp"
 

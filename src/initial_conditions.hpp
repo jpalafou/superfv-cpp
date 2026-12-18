@@ -1,7 +1,9 @@
 #pragma once
+
 #include <cstddef>
+
 #include "array.hpp"
-#include "common.hpp"
+#include "hydro.hpp"
 #include "initial_condition_defs.hpp"
 #include "mesh.hpp"
 

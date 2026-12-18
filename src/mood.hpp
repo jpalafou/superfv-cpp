@@ -2,11 +2,15 @@
 
 #include <cstddef>
 #include <map>
-#include <vector>
 #include <set>
+#include <vector>
+
 #include "array.hpp"
-#include "solver.hpp"
-#include "utils.hpp"
+#include "boundary_conditions.hpp"
+#include "common.hpp"
+#include "mesh.hpp"
+
+struct SolverParams;
 
 struct InterfaceFallbackLevels{std::map<std::size_t, int> x, y, z;};
 struct NumericalFluxes{Array f, g, h;};

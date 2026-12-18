@@ -1,4 +1,5 @@
 #pragma once
+
 #include "array.hpp"
 #include "common.hpp"
 

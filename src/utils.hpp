@@ -1,7 +1,8 @@
 #pragma once
+
 #include <cstddef>
-#include <tuple>
 #include <vector>
+
 #include "common.hpp"
 
 struct ijkCoord{std::size_t i, j, k;};
