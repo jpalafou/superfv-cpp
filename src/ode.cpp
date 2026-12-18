@@ -133,6 +133,7 @@ void rk4_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, cons
 
 void take_step(const Array& uold, Array& unew, Array& f, Array& g, Array& h, const SolverParams& params, Real dt) {
     switch (params.integrator) {
+        case Integrator::hancock:
         case Integrator::forward_euler:
             forward_euler_step(uold, unew, f, g, h, params, dt);
             return;

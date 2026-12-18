@@ -269,7 +269,7 @@ namespace {
                 h = Array(uold.get_nvars(), params.mesh.nx, params.mesh.ny, params.mesh.nz + 1);
             }
 
-            update_fluxes(uold, f, g, h, fallback_scheme, params.bc, params.hydro, ndim);
+            update_fluxes(uold, f, g, h, fallback_scheme, params.bc, params.hydro, params.mesh);
 
             fallback_fluxes.push_back({f, g, h});
         } else if (max_required_level != max_computed_level) {

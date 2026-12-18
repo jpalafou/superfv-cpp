@@ -4,7 +4,7 @@
 
 enum Direction {x, y, z};
 enum Boundary {lower, upper};
-enum BC {none, periodic};
+enum BC {none, periodic, outflow};
 
 struct BC_Params{
     const std::size_t nghost;

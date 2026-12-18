@@ -73,15 +73,33 @@ void periodic_bc_applier(Array& ubc, size_t nghost, Direction direction, size_t 
             ubc(v, i, j, k) = ubc(v, i, ubc.get_ny() - 2 * nghost + j, k);
             ubc(v, i, ubc.get_ny() - nghost + j, k) = ubc(v, i, j + nghost, k);
             return;
-        default:
+        case Direction::z:
             ubc(v, i, j, k) = ubc(v, i, j, ubc.get_nz() - 2 * nghost + k);
             ubc(v, i, j, ubc.get_nz() - nghost + k) = ubc(v, i, j, k + nghost);
+    }
+}
+
+void outflow_bc_applier(Array& ubc, size_t nghost, Direction direction, Boundary boundary, size_t v, size_t i, size_t j, size_t k) {
+    const bool lower = boundary == Boundary::lower;
+    switch (direction) {
+        case Direction::x:
+            ubc(v, i, j, k) = ubc(v, lower ? nghost : ubc.get_nx() - nghost - 1, j, k);
+            return;
+        case Direction::y:
+            ubc(v, i, j, k) = ubc(v, i, lower ? nghost : ubc.get_ny() - nghost - 1, k);
+            return;
+        case Direction::z:
+            ubc(v, i, j, k) = ubc(v, i, j, lower ? nghost : ubc.get_nz() - nghost - 1);
+            return;
     }
 }
 
 void bc_applier(Array& ubc, size_t nghost, Direction direction, Boundary boundary, size_t v, size_t i, size_t j, size_t k, BC bc) {
     switch (bc) {
         case BC::none:
+            return;
+        case BC::outflow:
+            outflow_bc_applier(ubc, nghost, direction, boundary, v, i, j, k);
             return;
         case BC::periodic:
             periodic_bc_applier(ubc, nghost, direction, v, i, j, k);

@@ -28,7 +28,7 @@ void update_MUSCL_fluxes(
     const MOOD_Scheme& scheme,
     const BC_Params& bcparams,
     const HydroParams& hydroparams,
-    std::size_t ndim,
+    const UniformMeshParams& meshparams,
     Real dt = 0.0
 );
 
@@ -40,7 +40,7 @@ void update_fluxes(
     const MOOD_Scheme& scheme,
     const BC_Params& bcparams,
     const HydroParams& hydroparams,
-    std::size_t ndim,
+    const UniformMeshParams& meshparams,
     Real dt = 0.0
 );
 

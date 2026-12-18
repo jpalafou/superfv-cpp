@@ -1,10 +1,11 @@
 # from the project root:
 #
-#   build:          cmake -S . -B build && cmake --build build
-#   run:            ./build/superfv configs/square.cfg
-#   clean:          cmake --build build --target clean
+#   build:              cmake -S . -B build && cmake --build build
+#   run:                ./build/superfv configs/square.cfg
+#   clean:              cmake --build build --target clean
 #
-#   fresh build:    cmake --fresh -S . -B build && cmake --build build
+#   fresh build:        cmake --fresh -S . -B build && cmake --build build
+#   optimized build:    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON && cmake --build build -j
 
 cmake_minimum_required(VERSION 4.3)
 project(SuperFV LANGUAGES CXX)

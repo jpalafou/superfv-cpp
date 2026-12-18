@@ -55,6 +55,7 @@ namespace {
     SolverParams make_solver_params(const Config& config) {
         Integrator integrator;
         if      (config.integrator == "forward_euler") {integrator = Integrator::forward_euler;}
+        else if (config.integrator == "muscl_hancock") {integrator = Integrator::hancock;}
         else if (config.integrator == "rk4") {integrator = Integrator::rk4;}
         else if (config.integrator == "ssprk2") {integrator = Integrator::ssprk2;}
         else if (config.integrator == "ssprk3") {integrator = Integrator::ssprk3;}
@@ -63,10 +64,12 @@ namespace {
         Setup setup;
         if      (config.setup == "sinus") {setup = Setup::SINUS;}
         else if (config.setup == "square") {setup = Setup::SQUARE;}
-        else {throw std::invalid_argument("setup must be sinus or square");}
+        else if (config.setup == "sod") {setup = Setup::SOD;}
+        else {throw std::invalid_argument("unknown setup: " + config.setup);}
 
         const auto parse_bc = [](const std::string& value) -> BC {
             if      (value == "none") {return BC::none;}
+            else if (value == "outflow" || value == "free") {return BC::outflow;}
             else if (value == "periodic") {return BC::periodic;}
             else {throw std::invalid_argument("unknown boundary condition: " + value);}
         };
@@ -117,11 +120,16 @@ namespace {
             .nout=config.nout,
             .output_dir=config.output_dir
         };
-        const MOOD_Scheme scheme(
+        const auto limiter = parse_MUSCL_limiter(config.MUSCL_limiter);
+        const bool hancock = integrator == Integrator::hancock;
+        if (hancock && (config.p != 1 || config.nrev != 0)) {
+            throw std::invalid_argument("muscl_hancock requires p=1 and nrev=0.");
+        }
+        const MOOD_Scheme scheme = hancock ? MOOD_Scheme(1, limiter) : MOOD_Scheme(
             config.p, 
             config.nrev, 
             parse_fallback_cascade(config.fallback_cascade), 
-            parse_MUSCL_limiter(config.MUSCL_limiter),
+            limiter,
             config.tolerance,
             config.NAD,
             config.PAD,

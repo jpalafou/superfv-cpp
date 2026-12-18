@@ -42,3 +42,11 @@ def read_snapshot(path, dtype=np.float64):
 
     mesh = Mesh(nx, ny, nz, *map(float, metadata[:6]))
     return metadata[6], mesh, u
+
+
+def cons_to_prim(u, gamma=1.4):
+    """Convert (rho, mx, my, mz, E) to (rho, vx, vy, vz, P) along the first axis."""
+    rho, mx, my, mz, energy = np.asarray(u)
+    vx, vy, vz = mx / rho, my / rho, mz / rho
+    pressure = (gamma - 1) * (energy - 0.5 * (mx * vx + my * vy + mz * vz))
+    return np.stack((rho, vx, vy, vz, pressure))

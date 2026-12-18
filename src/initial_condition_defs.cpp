@@ -59,10 +59,18 @@ Primitives square(Real x, Real y, Real z, size_t ndim, const std::vector<Real>& 
     return {rho, uniform_vx, uniform_vy, uniform_vz, uniform_P};
 }
 
+Primitives sod_shock_tube_1d(Real x, std::size_t ndim) {
+    if (ndim != 1) {throw std::invalid_argument("Sod shock tube requires a 1D mesh.");}
+    if (x < 0.5) {return {1, 0, 0, 0, 1};}
+    return {0.125, 0, 0, 0, 0.1};
+}
+
 Primitives ic_func(Real x, Real y, Real z, size_t ndim, const std::vector<Real>& params, Setup setup) {
     switch (setup) {
         case Setup::SINUS:
             return  sinus(x, y, z, ndim, params);
+        case Setup::SOD:
+            return sod_shock_tube_1d(x, ndim);
         case Setup::SQUARE:
             return square(x, y, z, ndim, params);
         default:

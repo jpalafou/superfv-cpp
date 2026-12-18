@@ -1,6 +1,7 @@
 #include "hydro_rhs.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include "array.hpp"
@@ -100,7 +101,22 @@ void update_polynomial_fluxes(
 }
 
 namespace {
-    void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost, Real gamma) {
+    // Primitive time slopes from the limited changes across one cell.
+    Primitives hancock_predictor_1d(const Array& w, const Array& wslope, size_t i, Real gamma, Real h) {
+        const Real rho = w(prim::rho, i);
+        const Real vx = w(prim::vx, i);
+        const Real dvx = wslope(prim::vx, i);
+        const Real dP = wslope(prim::P, i);
+        return {
+            -(vx * wslope(prim::rho, i) + rho * dvx) / h,
+            -(vx * dvx + dP / rho) / h,
+            -vx * wslope(prim::vy, i) / h,
+            -vx * wslope(prim::vz, i) / h,
+            -(vx * dP + gamma * w(prim::P, i) * dvx) / h
+        };
+    }
+
+    void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost, Real gamma, Real h, Real dt) {
         Array wpad = get_empty_copy(upad);
         cons_to_prim_array(upad, wpad, gamma);
         Array wslope = get_empty_copy(wpad);
@@ -108,14 +124,25 @@ namespace {
         Array     wr = get_empty_copy(wpad);
         constexpr std::size_t reach = 1;
 
-        // predictor step
+        // Limited primitive slopes
         for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
             for (size_t v = 0; v < wpad.get_nvars(); v++) {
                 wslope(v, i) = compute_1d_MUSCL_slope(wpad(v, i - 1), wpad(v, i), wpad(v, i + 1), limiter);
             }
         }
 
-        // corrector step
+        if (dt > 0) {
+            const Real half_dt = dt / Real{2};
+            for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
+                Primitives dwdt = hancock_predictor_1d(wpad, wslope, i, gamma, h);
+                wpad(prim::rho, i) += half_dt * dwdt.rho;
+                wpad(prim::vx,  i) += half_dt * dwdt.v1;
+                wpad(prim::vy,  i) += half_dt * dwdt.v2;
+                wpad(prim::vz,  i) += half_dt * dwdt.v3;
+                wpad(prim::P,   i) += half_dt * dwdt.P;
+            }
+        }
+
         for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
             for (size_t v = 0; v < wpad.get_nvars(); v++) {
                 wl(v, i) = wpad(v, i) - (Real(0.5) * wslope(v, i));
@@ -160,14 +187,15 @@ void update_MUSCL_fluxes(
     const MOOD_Scheme& scheme,
     const BC_Params& bcparams,
     const HydroParams& hydroparams,
-    std::size_t ndim,
+    const UniformMeshParams& meshparams,
     Real dt
 ) {
+    const std::size_t ndim = meshparams.ndim();
     if (!scheme.is_MUSCL()) {throw std::invalid_argument("got non-MUSCL scheme in update_MUSCL_fluxes.");}
     Array upad = get_bc_padded_u(u, bcparams, ndim);
     switch (ndim) {
         case 1:
-            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bcparams.nghost, hydroparams.gamma);
+            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bcparams.nghost, hydroparams.gamma, meshparams.hx(), dt);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -188,13 +216,13 @@ void update_fluxes(
     const MOOD_Scheme& scheme,
     const BC_Params& bcparams,
     const HydroParams& hydroparams,
-    std::size_t ndim,
+    const UniformMeshParams& meshparams,
     Real dt
 ) {
-    if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none)) { // hancock check should go here
-        update_MUSCL_fluxes(u, f, g, h, scheme, bcparams, hydroparams, ndim, dt);
+    if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none)) {
+        update_MUSCL_fluxes(u, f, g, h, scheme, bcparams, hydroparams, meshparams, dt);
     } else {
-        update_polynomial_fluxes(u, f, g, h, scheme, bcparams, hydroparams, ndim);
+        update_polynomial_fluxes(u, f, g, h, scheme, bcparams, hydroparams, meshparams.ndim());
     }
     return;
 }
@@ -207,8 +235,8 @@ void update_fluxes_and_revise_if_mood(
     const SolverParams& params,
     Real dt
 ) {
-    std::size_t ndim = params.mesh.ndim();
-    update_fluxes(u, f, g, h, params.scheme, params.bc, params.hydro, ndim, dt);
+    const Real hancock_dt = params.integrator == Integrator::hancock ? dt : 0;
+    update_fluxes(u, f, g, h, params.scheme, params.bc, params.hydro, params.mesh, hancock_dt);
     if (params.scheme.nrev > 0) {mood_loop(u, f, g, h, params, dt);}
 }
 
