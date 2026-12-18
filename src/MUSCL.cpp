@@ -20,7 +20,7 @@ Real moncen(const Real& dlft, const Real& dcen, const Real& drgt) {
 Real compute_1d_MUSCL_slope(const Real& ul, const Real& uc, const Real& ur, SlopeLimiter limiter) {
     Real dlft = uc - ul;
     Real drgt = ur - uc;
-    Real dcen = Real(0.5) * (dlft + drgt);
+    Real dcen = Real{0.5} * (dlft + drgt);
     switch (limiter) {
         case SlopeLimiter::none:
             return dcen;

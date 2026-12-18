@@ -333,7 +333,7 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                                 scheme.include_corners,
                                 ndim
                             );
-                            if (alphamin >= Real(1.0)) {is_smooth_extrema = true;}
+                            if (alphamin >= Real{1}) {is_smooth_extrema = true;}
                         }
 
                         if (violates_NAD && !is_smooth_extrema) {

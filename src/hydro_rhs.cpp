@@ -145,8 +145,8 @@ namespace {
 
         for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
             for (size_t v = 0; v < wpad.get_nvars(); v++) {
-                wl(v, i) = wpad(v, i) - (Real(0.5) * wslope(v, i));
-                wr(v, i) = wpad(v, i) + (Real(0.5) * wslope(v, i));
+                wl(v, i) = wpad(v, i) - (Real{0.5} * wslope(v, i));
+                wr(v, i) = wpad(v, i) + (Real{0.5} * wslope(v, i));
             }
         }
         

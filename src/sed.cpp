@@ -7,7 +7,7 @@
 #include "common.hpp"
 
 namespace {
-    Real central_difference(const Real& ul, const Real& ur) {return Real(0.5) * (ur - ul);}
+    Real central_difference(const Real& ul, const Real& ur) {return Real{0.5} * (ur - ul);}
 }
 
 Real compute_alpha(
@@ -23,12 +23,12 @@ Real compute_alpha(
     Real dv = 0.5 * central_difference(dul, dur);
 
     Real alpha = 0;
-    if (std::abs(dv) > Real(0)) {
+    if (std::abs(dv) > Real{0}) {
         Real vl = dul - duc;
-        Real alphal = -(dv < 0 ? std::max(vl, Real(0)) : std::min(vl, Real(0))) / dv;
+        Real alphal = -(dv < 0 ? std::max(vl, Real{0}) : std::min(vl, Real{0})) / dv;
 
         Real vr = dur - duc;
-        Real alphar = (dv > 0 ? std::max(vr, Real(0)) : std::min(vr, Real(0))) / dv;
+        Real alphar = (dv > 0 ? std::max(vr, Real{0}) : std::min(vr, Real{0})) / dv;
 
         alpha = std::min({alphal, alphar, Real{1}});
     }
