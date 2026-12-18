@@ -27,7 +27,7 @@ Conservatives compute_1d_conservative_average(
     const Quadrature& q = gauss_legendre::get(p / 2 + 1);
     Conservatives sum{};
     for (std::size_t i = 0; i < q.x.size(); ++i) {
-        const xyzCoord node{x.x + q.x[i] * h / 2};
+        const xyzCoord node{x.x + q.x[i] * h / Real{2}};
         const Conservatives u = prim_to_cons(f(node), hydroparams.gamma);
         const Real w = q.w[i] / Real{2};
         sum.rho += w * u.rho;
@@ -52,8 +52,8 @@ Conservatives compute_2d_conservative_average(
     for (std::size_t i = 0; i < q.x.size(); ++i) {
         for (std::size_t j = 0; j < q.x.size(); ++j) {
             const xyzCoord node{
-                x.x + q.x[i] * meshparams.hx() / 2,
-                x.y + q.x[i] * meshparams.hy() / 2
+                x.x + q.x[i] * meshparams.hx() / Real{2},
+                x.y + q.x[j] * meshparams.hy() / Real{2}, x.z
             };
             const Conservatives u = prim_to_cons(f(node), hydroparams.gamma);
             const Real w = q.w[i] * q.w[j] / Real{4};
@@ -81,9 +81,9 @@ Conservatives compute_3d_conservative_average(
         for (std::size_t j = 0; j < q.x.size(); ++j) {
             for (std::size_t k = 0; k < q.x.size(); ++k) {
                 const xyzCoord node{
-                    x.x + q.x[i] * meshparams.hx() / 2,
-                    x.y + q.x[i] * meshparams.hy() / 2,
-                    x.z + q.x[i] * meshparams.hz() / 2
+                    x.x + q.x[i] * meshparams.hx() / Real{2},
+                    x.y + q.x[j] * meshparams.hy() / Real{2},
+                    x.z + q.x[k] * meshparams.hz() / Real{2}
                 };
                 const Conservatives u = prim_to_cons(f(node), hydroparams.gamma);
                 const Real w = q.w[i] * q.w[j] * q.w[k] / Real{8};

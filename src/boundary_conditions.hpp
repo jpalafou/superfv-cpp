@@ -9,7 +9,7 @@ enum Boundary {lower, upper};
 struct BC_Context {
     Direction direction;
     Boundary side;
-    ijkCoord& cell;  // current ghost cell in the padded array
+    ijkCoord cell;  // current ghost cell in the padded array
     std::size_t nghost;
     const UniformMesh& slab; // mesh on the ghost slab
     const UniformMeshParams& meshparams; // global mesh params

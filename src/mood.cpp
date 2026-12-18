@@ -282,19 +282,11 @@ namespace {
 
 std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew, const SolverParams& params, const BoundaryConditions& bc, Real t, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
-    constexpr std::size_t TROUBLES_NGHOST = 3;
-    const BoundaryConditions troubles_bc{
-        TROUBLES_NGHOST,
-        bc.x_lower, bc.x_upper,
-        bc.y_lower, bc.y_upper,
-        bc.z_lower, bc.z_upper,
-        bc.slabmeshes
-    };
     const MOOD_Scheme& scheme = params.scheme;
-    Array uold_pad = get_padded_u(uold, TROUBLES_NGHOST, ndim);
-    Array unew_pad = get_padded_u(unew, TROUBLES_NGHOST, ndim);
-    apply_bc(uold, uold_pad, troubles_bc, params.mesh, scheme.p, params.hydro, t);
-    apply_bc(unew, unew_pad, troubles_bc, params.mesh, scheme.p, params.hydro, t + dt);
+    Array uold_pad = get_padded_u(uold, bc.nghost, ndim);
+    Array unew_pad = get_padded_u(unew, bc.nghost, ndim);
+    apply_bc(uold, uold_pad, bc, params.mesh, scheme.p, params.hydro, t);
+    apply_bc(unew, unew_pad, bc, params.mesh, scheme.p, params.hydro, t + dt);
     Array wold_pad = get_empty_copy(uold_pad);
     Array wnew_pad = get_empty_copy(unew_pad);
     cons_to_prim_array(uold_pad, wold_pad, params.hydro.gamma);
@@ -303,12 +295,12 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
 
     // precompute alpha
     if (scheme.numerical_admissibility_detection && scheme.smooth_extrema_detection) {
-        alpha = compute_alpha_array(wnew_pad, TROUBLES_NGHOST, ndim);
+        alpha = compute_alpha_array(wnew_pad, bc.nghost, ndim);
     }
 
-    const std::size_t ngx = TROUBLES_NGHOST;
-    const std::size_t ngy = ndim > 1 ? TROUBLES_NGHOST : 0;
-    const std::size_t ngz = ndim > 2 ? TROUBLES_NGHOST : 0;
+    const std::size_t ngx = bc.nghost;
+    const std::size_t ngy = ndim > 1 ? bc.nghost : 0;
+    const std::size_t ngz = ndim > 2 ? bc.nghost : 0;
     std::set<std::size_t> out = {};
     for (std::size_t i = ngx; i < wold_pad.get_nx() - ngx; i++) {
         for (std::size_t j = ngy; j < wold_pad.get_ny() - ngy; j++) {

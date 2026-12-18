@@ -39,15 +39,15 @@ namespace {
         bool                SED = true;
         Real                tolerance = 1e-5;
         std::string         x_lower = "periodic";
-        std::string         x_upper = "none";
+        std::string         x_upper = "periodic";
         Real                xlim0 = 0.0;
         Real                xlim1 = 1.0;
         std::string         y_lower = "periodic";
-        std::string         y_upper = "none";
+        std::string         y_upper = "periodic";
         Real                ylim0 = 0.0;
         Real                ylim1 = 1.0;
         std::string         z_lower = "periodic";
-        std::string         z_upper = "none";
+        std::string         z_upper = "periodic";
         Real                zlim0 = 0.0;
         Real                zlim1 = 1.0;
     };
