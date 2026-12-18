@@ -1,24 +1,58 @@
 #pragma once
 #include <cstddef>
-#include "array.hpp"
+#include <string>
+#include "boundary_condition_defs.hpp"
+#include "mesh.hpp"
 
 enum Direction {x, y, z};
 enum Boundary {lower, upper};
-enum BC {none, periodic, outflow};
+struct BC_Context {
+    Direction direction;
+    Boundary side;
+    ijkCoord& cell;  // current ghost cell in the padded array
+    std::size_t nghost;
+    const UniformMesh& slab; // mesh on the ghost slab
+    const UniformMeshParams& meshparams; // global mesh params
+    std::size_t p;
+    const HydroParams& hydroparams;
+    Real t;
+    const xyzCoord get_cell_center() const;
+    const BoundaryCondition& bc;
+};
 
-struct BC_Params{
+struct BC_Params {
     const std::size_t nghost;
-    const BC x_lower;
-    const BC x_upper;
-    const BC y_lower = BC::none;
-    const BC y_upper = BC::none;
-    const BC z_lower = BC::none;
-    const BC z_upper = BC::none;
+    const std::string x_lower, x_upper, y_lower, y_upper, z_lower, z_upper;
+};
+
+struct BoundaryConditions {
+    const std::size_t nghost;
+    const BoundaryCondition x_lower, x_upper, y_lower, y_upper, z_lower, z_upper;
+    const SlabUniformMeshes& slabmeshes;
     bool x_periodic() const;
     bool y_periodic() const;
     bool z_periodic() const;
 };
 
+BoundaryConditions bc_from_params(
+    const BC_Params& bcparams, 
+    const UniformMeshParams& meshparams,
+    const SlabUniformMeshes& slabmeshes
+);
+
 Array get_padded_u(const Array& u, std::size_t nghost, const std::size_t ndim);
 
-void apply_bc(const Array& u, Array& ubc, const BC_Params& params, const std::size_t ndim);
+void apply_periodic_bc(Array& u, const BC_Context& context);
+void apply_outflow_bc(Array& u, const BC_Context& context);
+void apply_reflective_bc(Array& u, const BC_Context& context);
+void apply_dirichlet_bc(Array& u, const BC_Context& context);
+
+void apply_bc(
+    const Array& u, 
+    Array& upad, 
+    const BoundaryConditions& bc, 
+    const UniformMeshParams& meshparams,
+    std::size_t p,
+    const HydroParams& hydroparams,
+    Real t
+);

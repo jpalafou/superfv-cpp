@@ -38,7 +38,8 @@ std::size_t index4dto1d(const vijkCoord idxs, std::size_t nx, std::size_t ny, st
 
 std::vector<Real> linspace(Real lower, Real upper, std::size_t n){
     std::vector<Real> out;
-    if (n < 2) {throw std::invalid_argument("n must be greater than 1.");}
+    if (n < 1) {throw std::invalid_argument("n must be greater than 0.");}
+    if (n == 2) {return {(upper + lower) / Real{2}};}
     Real h = (upper - lower) / (n - 1);
     for(std::size_t i = 0; i < n - 1; ++i) {
         out.push_back(lower + h * i);

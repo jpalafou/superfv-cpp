@@ -13,6 +13,7 @@ project(SuperFV LANGUAGES CXX)
 add_executable(superfv
     src/runner.cpp
     src/array.cpp
+    src/boundary_condition_defs.cpp
     src/boundary_conditions.cpp
     src/config.cpp
     src/hydro.cpp

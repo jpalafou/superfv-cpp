@@ -17,9 +17,17 @@
 #include "sweep.hpp"
 
 namespace {
-    Array get_bc_padded_u(const Array& u, const BC_Params& bcparams, std::size_t ndim) {
-        Array upad = get_padded_u(u, bcparams.nghost, ndim);
-        apply_bc(u, upad, bcparams, ndim);
+    Array get_bc_padded_u(
+        const Array& u, 
+        const BoundaryConditions& bc, 
+        const UniformMeshParams& mesh,
+        std::size_t p,
+        const HydroParams& hydroparams,
+        Real t
+    ) {
+        const std::size_t ndim = mesh.ndim();
+        Array upad = get_padded_u(u, bc.nghost, ndim);
+        apply_bc(u, upad, bc, mesh, p, hydroparams, t);
         return upad;
     }
 }
@@ -80,14 +88,15 @@ void update_polynomial_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     const HydroParams& hydroparams,
-    std::size_t ndim
+    const UniformMeshParams& meshparams,
+    Real t
 ) {
-    Array upad = get_bc_padded_u(u, bcparams, ndim);
-    switch (ndim) {
+    Array upad = get_bc_padded_u(u, bc, meshparams, scheme.p, hydroparams, t);
+    switch (meshparams.ndim()) {
         case 1:
-            update_1d_polynomial_fluxes(upad, f, scheme.p, bcparams.nghost, hydroparams.gamma);
+            update_1d_polynomial_fluxes(upad, f, scheme.p, bc.nghost, hydroparams.gamma);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -185,17 +194,17 @@ void update_MUSCL_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
+    Real t,
     Real dt
 ) {
-    const std::size_t ndim = meshparams.ndim();
     if (!scheme.is_MUSCL()) {throw std::invalid_argument("got non-MUSCL scheme in update_MUSCL_fluxes.");}
-    Array upad = get_bc_padded_u(u, bcparams, ndim);
-    switch (ndim) {
+    Array upad = get_bc_padded_u(u, bc, meshparams, scheme.p, hydroparams, t);
+    switch (meshparams.ndim()) {
         case 1:
-            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bcparams.nghost, hydroparams.gamma, meshparams.hx(), dt);
+            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bc.nghost, hydroparams.gamma, meshparams.hx(), dt);
             break;
         case 2:
             throw std::invalid_argument("2D fluxes not yet implemented.");
@@ -214,15 +223,16 @@ void update_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
+    Real t,
     Real dt
 ) {
     if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none)) {
-        update_MUSCL_fluxes(u, f, g, h, scheme, bcparams, hydroparams, meshparams, dt);
+        update_MUSCL_fluxes(u, f, g, h, scheme, bc, hydroparams, meshparams, t, dt);
     } else {
-        update_polynomial_fluxes(u, f, g, h, scheme, bcparams, hydroparams, meshparams.ndim());
+        update_polynomial_fluxes(u, f, g, h, scheme, bc, hydroparams, meshparams, t);
     }
     return;
 }
@@ -233,11 +243,13 @@ void update_fluxes_and_revise_if_mood(
     Array& g,
     Array& h,
     const SolverParams& params,
+    const BoundaryConditions& bc,
+    Real t,
     Real dt
 ) {
     const Real hancock_dt = params.integrator == Integrator::hancock ? dt : 0;
-    update_fluxes(u, f, g, h, params.scheme, params.bc, params.hydro, params.mesh, hancock_dt);
-    if (params.scheme.nrev > 0) {mood_loop(u, f, g, h, params, dt);}
+    update_fluxes(u, f, g, h, params.scheme, bc, params.hydro, params.mesh, t, hancock_dt);
+    if (params.scheme.nrev > 0) {mood_loop(u, f, g, h, params, bc, t, dt);}
 }
 
 namespace{

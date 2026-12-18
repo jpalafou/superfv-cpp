@@ -15,9 +15,10 @@ void update_polynomial_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     const HydroParams& hydroparams,
-    std::size_t ndim
+    const UniformMeshParams& meshparams,
+    Real t
 );
 
 void update_MUSCL_fluxes(
@@ -26,9 +27,10 @@ void update_MUSCL_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
+    Real t,
     Real dt = 0.0
 );
 
@@ -38,9 +40,10 @@ void update_fluxes(
     Array& g, 
     Array& h, 
     const MOOD_Scheme& scheme,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
+    Real t,
     Real dt = 0.0
 );
 
@@ -50,6 +53,8 @@ void update_fluxes_and_revise_if_mood(
     Array& g,
     Array& h,
     const SolverParams& params,
+    const BoundaryConditions& bc,
+    Real t,
     Real dt = 0.0
 );
 

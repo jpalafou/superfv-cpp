@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <vector>
 #include "array.hpp"
+#include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "hydro_rhs.hpp"
 #include "initial_conditions.hpp"
@@ -43,8 +44,10 @@ namespace {
 Array superfv(const SolverParams& params) {
     const InitialCondition ic_func = get_initial_condition(params.ic);
     const std::size_t ndim = params.mesh.ndim();
+    const SlabUniformMeshes slabmeshes = get_slab_uniform_meshes(params.mesh, params.bc.nghost);
+    const BoundaryConditions bc = bc_from_params(params.bc, params.mesh, slabmeshes);
     UniformMesh mesh = UniformMesh(params.mesh);
-    Array uold = ic(ic_func, mesh, params.scheme.p, params.hydro.gamma);
+    Array uold = ic(ic_func, mesh, params.scheme.p, params.hydro);
     Array f(uold.get_nvars(), uold.get_nx() + 1, uold.get_ny(), uold.get_nz());
     Array g, h;
     if (ndim >= 2) {
@@ -69,7 +72,7 @@ Array superfv(const SolverParams& params) {
         Real dt = compute_dt(uold, params.hydro.cfl, params.hydro.gamma, params.mesh);
         if (params.clip_last_dt && t + dt > params.tstop) {dt = params.tstop - t; stop=true;}
         
-        take_step(uold, unew, f, g, h, params, dt);
+        take_step(uold, unew, f, g, h, params, bc, t, dt);
         t += dt;
         step_number++;
         step_log.push_back(get_step_summary(unew, step_number, t));

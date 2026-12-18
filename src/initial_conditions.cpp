@@ -8,73 +8,26 @@
 #include "mesh.hpp"
 #include "quadrature.hpp"
 
-Array get_array_from_mesh(const UniformMeshParams& meshparams) {
-    const std::size_t ndim = meshparams.ndim();
-    const size_t nvars = 5;
-    switch (ndim) {
-        case 1:
-            return Array(nvars, meshparams.nx);
-        case 2:
-            return Array(nvars, meshparams.nx, meshparams.ny);
-        case 3:
-            return Array(nvars, meshparams.nx, meshparams.ny, meshparams.nz);
-        default:
-            throw std::invalid_argument("ndim must be 1, 2, or 3.");
+Array ic_1d(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroParams& hydroparams) {
+    const UniformMeshParams& params = mesh.get_params();
+    const Real h = params.hx();
+    Array out(5, params.nx);
+    for (std::size_t i = 0; i < params.nx; ++i) {
+        const Conservatives u = compute_1d_conservative_average(f, p, {mesh.x_centers()[i]}, h, hydroparams);
+        out(cons::rho, i) = u.rho;
+        out(cons::mx, i) = u.m1;
+        out(cons::my, i) = u.m2;
+        out(cons::mz, i) = u.m3;
+        out(cons::E, i) = u.E;
     }
-}
-
-Array ic_1d(InitialCondition f, const UniformMesh& mesh, size_t p, Real gamma) {
-    UniformMeshParams meshparams = mesh.get_params();
-    Real hx = meshparams.hx();
-    Array out = get_array_from_mesh(meshparams);
-    size_t ngl = p / 2 + 1;
-
-    if (ngl == 1) {
-        for (size_t i = 0; i < meshparams.nx; i++) {
-            const Primitives primitive_cell = f({mesh.x_centers()[i]});
-            Conservatives conservative_cell = prim_to_cons(primitive_cell, gamma);
-            out(cons::rho, i) = conservative_cell.rho;
-            out(cons::mx, i) = conservative_cell.m1;
-            out(cons::my, i) = conservative_cell.m2;
-            out(cons::mz, i) = conservative_cell.m3;
-            out(cons::E, i) = conservative_cell.E;
-        }
-        return out;
-    }
-
-    Quadrature quadrature = gauss_legendre::get(ngl);
-    for (size_t i = 0; i < meshparams.nx; i++) {
-        Real rho_ave = 0;
-        Real  mx_ave = 0;
-        Real  my_ave = 0;
-        Real  mz_ave = 0;
-        Real   E_ave = 0;
-        for (size_t q = 0; q < ngl; q++) {
-            Real x = mesh.x_centers()[i] + (quadrature.x[q] * hx / (Real{2}));
-            Real w = quadrature.w[q] / Real{2};
-            const Primitives primitive_node = f({x});
-            Conservatives conservative_node = prim_to_cons(primitive_node, gamma);
-            rho_ave += w * conservative_node.rho;
-            mx_ave  += w * conservative_node.m1;
-            my_ave  += w * conservative_node.m2;
-            mz_ave  += w * conservative_node.m3;
-            E_ave   += w * conservative_node.E;
-        }
-        out(cons::rho, i) = rho_ave;
-        out(cons::mx, i) =  mx_ave;
-        out(cons::my, i) =  my_ave;
-        out(cons::mz, i) =  mz_ave;
-        out(cons::E, i) =   E_ave;
-    }
-
     return out;
 }
 
-Array ic(InitialCondition f, const UniformMesh& mesh, size_t p, Real gamma) {
+Array ic(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroParams& hydroparams) {
     const std::size_t ndim = mesh.get_params().ndim();
     switch (ndim) {
         case 1:
-            return ic_1d(f, mesh, p, gamma);
+            return ic_1d(f, mesh, p, hydroparams);
         case 2:
             throw std::invalid_argument("2D initial conditions not implemented yet.");
         case 3:

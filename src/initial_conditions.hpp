@@ -5,4 +5,4 @@
 #include "initial_condition_defs.hpp"
 #include "mesh.hpp"
 
-Array ic(InitialCondition f, const UniformMesh& mesh, std::size_t p, Real gamma);
+Array ic(InitialCondition f, const UniformMesh& mesh, std::size_t p, const HydroParams& hydroparams);

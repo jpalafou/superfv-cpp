@@ -1,0 +1,14 @@
+#pragma once
+#include <string_view>
+#include <variant>
+#include "array.hpp"
+#include "hydro.hpp"
+#include "utils.hpp"
+
+struct BC_Context;
+enum class BuiltinBC {none, periodic, outflow, reflective};
+using DirichletBC = Primitives (*)(const xyzCoord&, Real t);
+using PatchBC = void (*)(Array&, const BC_Context&);
+using BoundaryCondition = std::variant<BuiltinBC, DirichletBC, PatchBC>;
+
+BoundaryCondition get_boundary_condition(std::string_view name);

@@ -34,3 +34,7 @@ class UniformMesh {
         UniformMeshParams params_;
         std::vector<Real> x_centers_, y_centers_, z_centers_, x_faces_, y_faces_, z_faces_;
 };
+
+struct SlabUniformMeshes{const UniformMesh x0, x1, y0, y1, z0, z1;};
+
+SlabUniformMeshes get_slab_uniform_meshes(const UniformMeshParams& params, std::size_t nghost);

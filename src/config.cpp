@@ -61,13 +61,6 @@ namespace {
         else if (config.integrator == "ssprk3") {integrator = Integrator::ssprk3;}
         else {throw std::invalid_argument("unknown integrator: " + config.integrator);}
 
-        const auto parse_bc = [](const std::string& value) -> BC {
-            if      (value == "none") {return BC::none;}
-            else if (value == "outflow" || value == "free") {return BC::outflow;}
-            else if (value == "periodic") {return BC::periodic;}
-            else {throw std::invalid_argument("unknown boundary condition: " + value);}
-        };
-
         const auto parse_fallback_cascade = [](const std::string& value) -> FallbackCascade {
             if      (value == "none") {return FallbackCascade::none;}
             else if (value == "full") {return FallbackCascade::full;}
@@ -102,12 +95,12 @@ namespace {
         };
         const BC_Params bc{
             .nghost = static_cast<std::size_t>(config.nghost),
-            .x_lower = parse_bc(config.x_lower),
-            .x_upper = parse_bc(config.x_upper),
-            .y_lower = parse_bc(config.y_lower),
-            .y_upper = parse_bc(config.y_upper),
-            .z_lower = parse_bc(config.z_lower),
-            .z_upper = parse_bc(config.z_upper)
+            .x_lower = config.x_lower,
+            .x_upper = config.x_upper,
+            .y_lower = config.y_lower,
+            .y_upper = config.y_upper,
+            .z_lower = config.z_lower,
+            .z_upper = config.z_upper
         };
         const IOParams io{
             .fprint=config.fprint,

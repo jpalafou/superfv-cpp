@@ -168,21 +168,21 @@ namespace {
 Real compute_alpha_neighbor_min(
     const Array& alpha,
     const vijkCoord& coord,
-    const BC_Params& bcparams,
+    const BoundaryConditions& bc,
     bool include_corners,
     std::size_t ndim
 ) {
     switch (ndim) {
         case 1:
-            return compute_alpha_1d_neighbor_min(alpha, coord.v, coord.i, bcparams.x_periodic());
+            return compute_alpha_1d_neighbor_min(alpha, coord.v, coord.i, bc.x_periodic());
         case 2:
             return compute_alpha_2d_neighbor_min(
                 alpha, 
                 coord.v, 
                 coord.i, 
                 coord.j,
-                bcparams.x_periodic(),
-                bcparams.y_periodic(),
+                bc.x_periodic(),
+                bc.y_periodic(),
                 include_corners
             );
         case 3:
