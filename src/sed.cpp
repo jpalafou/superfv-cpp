@@ -103,38 +103,21 @@ Array compute_alpha_array(const Array& upad, std::size_t nghost, std::size_t ndi
 namespace {
     Real compute_alpha_1d_neighbor_min(
         const Array& alpha,
-        const std::size_t& v,
-        const std::size_t& i,
+        std::size_t v,
+        std::size_t i,
         bool periodic
     ) {
-        if ((i == 0)) {
-            if (periodic) {
-                return std::min(std::min(alpha(v, alpha.get_nx() - 1), alpha(v, i)), alpha(v, i + 1));
-            } else {
-                return std::min(alpha(v, i), alpha(v, i + 1));
-            }
-        } else if (i == alpha.get_nx() - 1) {
-            if (periodic) {
-                return std::min(std::min(alpha(v, i - 1), alpha(v, i)), alpha(v, 0));
-            } else {
-                return std::min(alpha(v, i - 1), alpha(v, i));
-            }
-        } else {
-            return std::min(std::min(alpha(v, i - 1), alpha(v, i)), alpha(v, i + 1));
-        }
-        
-        
-        const Real& alphal = (i == 0 && periodic) ? alpha(v, alpha.get_nx() - 1) : alpha(v, i - 1);
-        const Real& alphac = alpha(v, i);
-        const Real& alphar = (i == alpha.get_nx() - 1 && periodic) ? alpha(v, 0) : alpha(v, i + 1);
-        return std::min(std::min(alphal, alphac), alphar);
+        const std::size_t last = alpha.get_nx() - 1;
+        const std::size_t left = i > 0 ? i - 1 : (periodic ? last : i);
+        const std::size_t right = i < last ? i + 1 : (periodic ? 0 : i);
+        return std::min({alpha(v, left), alpha(v, i), alpha(v, right)});
     }
 
     Real compute_alpha_2d_neighbor_min(
         const Array& alpha,
-        const std::size_t& v,
-        const std::size_t& i,
-        const std::size_t& j,
+        std::size_t v,
+        std::size_t i,
+        std::size_t j,
         bool xperiodic,
         bool yperiodic,
         bool include_corners
@@ -172,21 +155,21 @@ namespace {
 Real compute_alpha_neighbor_min(
     const Array& alpha,
     const vijkCoord& coord,
-    const BoundaryConditions& bc,
+    const BC_Params& params,
     bool include_corners,
     std::size_t ndim
 ) {
     switch (ndim) {
         case 1:
-            return compute_alpha_1d_neighbor_min(alpha, coord.v, coord.i, bc.x_periodic());
+            return compute_alpha_1d_neighbor_min(alpha, coord.v, coord.i, params.x_periodic());
         case 2:
             return compute_alpha_2d_neighbor_min(
                 alpha, 
                 coord.v, 
                 coord.i, 
                 coord.j,
-                bc.x_periodic(),
-                bc.y_periodic(),
+                params.x_periodic(),
+                params.y_periodic(),
                 include_corners
             );
         case 3:

@@ -22,22 +22,24 @@ struct BC_Context {
     std::size_t p;
     const HydroParams& hydroparams;
     Real t;
-    const xyzCoord get_cell_center() const;
     const BoundaryCondition& bc;
+
+    xyzCoord get_cell_center() const;
 };
 
 struct BC_Params {
     const std::size_t nghost;
     const std::string x_lower, x_upper, y_lower, y_upper, z_lower, z_upper;
+
+    bool x_periodic() const;
+    bool y_periodic() const;
+    bool z_periodic() const;
 };
 
 struct BoundaryConditions {
     const std::size_t nghost;
     const BoundaryCondition x_lower, x_upper, y_lower, y_upper, z_lower, z_upper;
     const SlabUniformMeshes& slabmeshes;
-    bool x_periodic() const;
-    bool y_periodic() const;
-    bool z_periodic() const;
 };
 
 BoundaryConditions bc_from_params(

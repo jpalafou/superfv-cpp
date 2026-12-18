@@ -20,7 +20,7 @@ Array compute_alpha_array(const Array& upad, std::size_t nghost, std::size_t ndi
 Real compute_alpha_neighbor_min(
     const Array& alpha,
     const vijkCoord& coord,
-    const BoundaryConditions& bc,
+    const BC_Params& params,
     bool include_corners,
     std::size_t ndim
 );

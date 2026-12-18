@@ -15,11 +15,6 @@
 #include "utils.hpp"
 
 namespace {
-    bool is_builtin(const BoundaryCondition& bc, BuiltinBC kind) {
-        const BuiltinBC* builtin = std::get_if<BuiltinBC>(&bc);
-        return builtin && *builtin == kind;
-    }
-
     PatchBC cell_applier(const BoundaryCondition& bc) {
         if (const BuiltinBC* builtin = std::get_if<BuiltinBC>(&bc)) {
             switch (*builtin) {
@@ -34,7 +29,7 @@ namespace {
     }
 }
 
-const xyzCoord BC_Context::get_cell_center() const {
+xyzCoord BC_Context::get_cell_center() const {
     ijkCoord local = cell;
     if (side == Boundary::upper) {
         switch (direction) {
@@ -59,36 +54,24 @@ void apply_periodic_bc(Array& upad, const BC_Context& context) {
     std::array<std::size_t, 3> src{outer.i, outer.j, outer.k};
     std::size_t& index = src[context.direction];
     index = context.side == Boundary::lower ? ng + n - 1 - (ng - 1 - index) % n : ng + (index - ng) % n;
-    const ijkCoord inner{src[0], src[1], src[2]};
     for (std::size_t v = 0; v < upad.get_nvars(); v++) {
-        upad(v, outer.i, outer.j, outer.k) = upad(v, inner.i, inner.j, inner.k);
+        upad(v, outer.i, outer.j, outer.k) = upad(v, src[0], src[1], src[2]);
     }
 }
 
 void apply_outflow_bc(Array& upad, const BC_Context& context) {
-    const Direction& direction = context.direction;
     const ijkCoord outer = context.cell;
-    ijkCoord inner;
-    if (context.side == Boundary::lower) {
-        inner = {
-            direction == Direction::x ? context.nghost : outer.i,
-            direction == Direction::y ? context.nghost : outer.j,
-            direction == Direction::z ? context.nghost : outer.k,
-        };
-    } else {
-        inner = {
-            direction == Direction::x ? upad.get_nx() - context.nghost - 1 : outer.i,
-            direction == Direction::y ? upad.get_ny() - context.nghost - 1 : outer.j,
-            direction == Direction::z ? upad.get_nz() - context.nghost - 1 : outer.k,
-        };
-    }
+    std::array<std::size_t, 3> src{outer.i, outer.j, outer.k};
+    const std::size_t sizes[] = {context.meshparams.nx, context.meshparams.ny, context.meshparams.nz};
+    src[context.direction] = context.side == Boundary::lower
+        ? context.nghost : context.nghost + sizes[context.direction] - 1;
     for (std::size_t v = 0; v < upad.get_nvars(); v++) {
-        upad(v, outer.i, outer.j, outer.k) = upad(v, inner.i, inner.j, inner.k);
+        upad(v, outer.i, outer.j, outer.k) = upad(v, src[0], src[1], src[2]);
     }
 }
 
 void apply_reflective_bc(Array& upad, const BC_Context& context) {
-    const Direction& direction = context.direction;
+    const Direction direction = context.direction;
     const ijkCoord outer = context.cell;
     const std::size_t sizes[] = {context.meshparams.nx, context.meshparams.ny, context.meshparams.nz};
     const std::size_t n = sizes[direction];
@@ -96,9 +79,8 @@ void apply_reflective_bc(Array& upad, const BC_Context& context) {
     const std::size_t face = context.side == Boundary::lower ? context.nghost : context.nghost + n;
     std::array<std::size_t, 3> src{outer.i, outer.j, outer.k};
     src[direction] = 2 * face - 1 - src[direction];
-    const ijkCoord inner{src[0], src[1], src[2]};
     for (std::size_t v = 0; v < upad.get_nvars(); v++) {
-        upad(v, outer.i, outer.j, outer.k) = upad(v, inner.i, inner.j, inner.k);
+        upad(v, outer.i, outer.j, outer.k) = upad(v, src[0], src[1], src[2]);
     }
     switch (direction) {
         case Direction::x: upad(cons::mx, outer.i, outer.j, outer.k) *= Real{-1}; break;
@@ -137,9 +119,9 @@ void apply_dirichlet_bc(Array& u, const BC_Context& context) {
     u(cons::E, i.i, i.j, i.k) = cell.E;
 }
 
-bool BoundaryConditions::x_periodic() const {return is_builtin(x_lower, BuiltinBC::periodic) && is_builtin(x_upper, BuiltinBC::periodic);}
-bool BoundaryConditions::y_periodic() const {return is_builtin(y_lower, BuiltinBC::periodic) && is_builtin(y_upper, BuiltinBC::periodic);}
-bool BoundaryConditions::z_periodic() const {return is_builtin(z_lower, BuiltinBC::periodic) && is_builtin(z_upper, BuiltinBC::periodic);}
+bool BC_Params::x_periodic() const {return x_lower == "periodic" && x_upper == "periodic";}
+bool BC_Params::y_periodic() const {return y_lower == "periodic" && y_upper == "periodic";}
+bool BC_Params::z_periodic() const {return z_lower == "periodic" && z_upper == "periodic";}
 
 BoundaryConditions bc_from_params(
     const BC_Params& bcparams, 
@@ -194,30 +176,11 @@ void apply_bc(
             }
         }
     }
-    BC_Context xlower_context{
-        Direction::x,
-        Boundary::lower,
-        {},
-        bc.nghost,
-        bc.slabmeshes.x0,
-        meshparams,
-        p,
-        hydroparams,
-        t,
-        bc.x_lower
+    const auto make_context = [&](Direction axis, Boundary side, const UniformMesh& slab, const BoundaryCondition& condition) {
+        return BC_Context{axis, side, {}, bc.nghost, slab, meshparams, p, hydroparams, t, condition};
     };
-    BC_Context xupper_context{
-        Direction::x,
-        Boundary::upper,
-        {},
-        bc.nghost,
-        bc.slabmeshes.x1,
-        meshparams,
-        p,
-        hydroparams,
-        t,
-        bc.x_upper
-    };
+    BC_Context xlower_context = make_context(Direction::x, Boundary::lower, bc.slabmeshes.x0, bc.x_lower);
+    BC_Context xupper_context = make_context(Direction::x, Boundary::upper, bc.slabmeshes.x1, bc.x_upper);
     PatchBC lower_applier = cell_applier(xlower_context.bc);
     PatchBC upper_applier = cell_applier(xupper_context.bc);
     for (std::size_t j = ngy; j < meshparams.ny + ngy; ++j) {
@@ -235,30 +198,8 @@ void apply_bc(
 
     if (ndim == 1) {return;}
 
-    BC_Context ylower_context{
-        Direction::y,
-        Boundary::lower,
-        {},
-        bc.nghost,
-        bc.slabmeshes.y0,
-        meshparams,
-        p,
-        hydroparams,
-        t,
-        bc.y_lower
-    };
-    BC_Context yupper_context{
-        Direction::y,
-        Boundary::upper,
-        {},
-        bc.nghost,
-        bc.slabmeshes.y1,
-        meshparams,
-        p,
-        hydroparams,
-        t,
-        bc.y_upper
-    };
+    BC_Context ylower_context = make_context(Direction::y, Boundary::lower, bc.slabmeshes.y0, bc.y_lower);
+    BC_Context yupper_context = make_context(Direction::y, Boundary::upper, bc.slabmeshes.y1, bc.y_upper);
     lower_applier = cell_applier(ylower_context.bc);
     upper_applier = cell_applier(yupper_context.bc);
     for (std::size_t i = 0; i < meshparams.nx + 2*ngx; ++i) {
@@ -276,30 +217,8 @@ void apply_bc(
 
     if (ndim == 2) {return;}
 
-    BC_Context zlower_context{
-        Direction::z,
-        Boundary::lower,
-        {},
-        bc.nghost,
-        bc.slabmeshes.z0,
-        meshparams,
-        p,
-        hydroparams,
-        t,
-        bc.z_lower
-    };
-    BC_Context zupper_context{
-        Direction::z,
-        Boundary::upper,
-        {},
-        bc.nghost,
-        bc.slabmeshes.z1,
-        meshparams,
-        p,
-        hydroparams,
-        t,
-        bc.z_upper
-    };
+    BC_Context zlower_context = make_context(Direction::z, Boundary::lower, bc.slabmeshes.z0, bc.z_lower);
+    BC_Context zupper_context = make_context(Direction::z, Boundary::upper, bc.slabmeshes.z1, bc.z_upper);
     lower_applier = cell_applier(zlower_context.bc);
     upper_applier = cell_applier(zupper_context.bc);
     for (std::size_t i = 0; i < meshparams.nx + 2*ngx; ++i) {

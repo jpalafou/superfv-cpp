@@ -116,7 +116,7 @@ namespace {
         std::size_t j,
         std::size_t k,
         const UniformMeshParams& meshparams,
-        const BoundaryConditions& bc
+        const BC_Params& bcparams
     ) {
         const std::size_t ndim = meshparams.ndim();
         const int& center = cascade_array(0, i, j, k);
@@ -124,14 +124,14 @@ namespace {
         int x_lower_level;
         if (i > 0) {
             x_lower_level = std::max(center, cascade_array(0, i - 1, j, k));
-        } else if (bc.x_periodic()) {
+        } else if (bcparams.x_periodic()) {
             x_lower_level = std::max(center, cascade_array(0, meshparams.nx - 1, j, k));
         } else {x_lower_level = center;}
 
         int x_upper_level;
         if (i < meshparams.nx - 1) {
             x_upper_level = std::max(center, cascade_array(0, i + 1, j, k));
-        } else if (bc.x_periodic()) {
+        } else if (bcparams.x_periodic()) {
             x_upper_level = std::max(center, cascade_array(0, 0, j, k));
         } else {x_upper_level = center;}
 
@@ -140,14 +140,14 @@ namespace {
         int y_lower_level;
         if (j > 0) {
             y_lower_level = std::max(center, cascade_array(0, i, j - 1, k));
-        } else if (bc.y_periodic()) {
+        } else if (bcparams.y_periodic()) {
             y_lower_level = std::max(center, cascade_array(0, i, meshparams.ny - 1, k));
         } else {y_lower_level = center;}
 
         int y_upper_level;
         if (j < meshparams.ny - 1) {
             y_upper_level = std::max(center, cascade_array(0, i, j + 1, k));
-        } else if (bc.y_periodic()) {
+        } else if (bcparams.y_periodic()) {
             y_upper_level = std::max(center, cascade_array(0, i, 0, k));
         } else {y_upper_level = center;}
         
@@ -156,14 +156,14 @@ namespace {
         int z_lower_level;
         if (k > 0) {
             z_lower_level = std::max(center, cascade_array(0, i, j, k - 1));
-        } else if (bc.z_periodic()) {
+        } else if (bcparams.z_periodic()) {
             z_lower_level = std::max(center, cascade_array(0, i, j, meshparams.nz - 1));
         } else {z_lower_level = center;}
 
         int z_upper_level;
         if (k < meshparams.nz - 1) {
             z_upper_level = std::max(center, cascade_array(0, i, j, k + 1));
-        } else if (bc.z_periodic()) {
+        } else if (bcparams.z_periodic()) {
             z_upper_level = std::max(center, cascade_array(0, i, j, 0));
         } else {z_upper_level = center;}
 
@@ -174,11 +174,11 @@ namespace {
         intArray& cascade_array,
         const std::set<std::size_t>& troubled_cells,
         const UniformMeshParams& meshparams,
-        const BoundaryConditions& bc,
+        const BC_Params& bcparams,
         std::size_t n_fallback_schemes,
         bool& degraded_at_least_one_cell
     ) {
-        const std::size_t& ndim = meshparams.ndim();
+        const std::size_t ndim = meshparams.ndim();
         std::map<std::size_t, int> degraded_x_interfaces, degraded_y_interfaces, degraded_z_interfaces;
         for (const std::size_t& idx : troubled_cells) {
             const ijkCoord coord = index1dto3d(idx, meshparams.ny, meshparams.nz);
@@ -188,20 +188,20 @@ namespace {
             const int max_fallback_idx = static_cast<int>(n_fallback_schemes) - 1;
 
             if (cascade_array(0, i, j, k) < max_fallback_idx) {
-                std::vector<int> old_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bc);
+                std::vector<int> old_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bcparams);
                 cascade_array(0, i, j, k) += 1;
-                if (!degraded_at_least_one_cell) {degraded_at_least_one_cell = true;}
-                std::vector<int> new_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bc);
+                degraded_at_least_one_cell = true;
+                std::vector<int> new_levels = get_interface_levels(cascade_array, i, j, k, meshparams, bcparams);
                 if (new_levels[0] > old_levels[0]) {
                     degraded_x_interfaces[idx] = new_levels[0];
-                    if (i == 0 && bc.x_periodic()) {
+                    if (i == 0 && bcparams.x_periodic()) {
                         degraded_x_interfaces[index3dto1d({meshparams.nx, j, k}, meshparams.ny, meshparams.nz)] = new_levels[0];
                     }
                 }
                 if (new_levels[1] > old_levels[1]) {
                     std::size_t neighbor_idx = index3dto1d({i+1, j, k}, meshparams.ny, meshparams.nz);
                     degraded_x_interfaces[neighbor_idx] = new_levels[1];
-                    if (i + 1 == meshparams.nx && bc.x_periodic()) {
+                    if (i + 1 == meshparams.nx && bcparams.x_periodic()) {
                         degraded_x_interfaces[index3dto1d({0, j, k}, meshparams.ny, meshparams.nz)] = new_levels[1];
                     }
                 }
@@ -209,14 +209,14 @@ namespace {
                     if (new_levels[2] > old_levels[2]) {
                         std::size_t flat_idx = index3dto1d({i, j, k}, meshparams.ny + 1, meshparams.nz);
                         degraded_y_interfaces[flat_idx] = new_levels[2];
-                        if (j == 0 && bc.y_periodic()) {
+                        if (j == 0 && bcparams.y_periodic()) {
                             degraded_y_interfaces[index3dto1d({i, meshparams.ny, k}, meshparams.ny + 1, meshparams.nz)] = new_levels[2];
                         }
                     }
                     if (new_levels[3] > old_levels[3]) {
                         std::size_t neighbor_idx = index3dto1d({i, j+1, k}, meshparams.ny + 1, meshparams.nz);
                         degraded_y_interfaces[neighbor_idx] = new_levels[3];
-                        if (j + 1 == meshparams.ny && bc.y_periodic()) {
+                        if (j + 1 == meshparams.ny && bcparams.y_periodic()) {
                             degraded_y_interfaces[index3dto1d({i, 0, k}, meshparams.ny + 1, meshparams.nz)] = new_levels[3];
                         }
                     }
@@ -225,14 +225,14 @@ namespace {
                     if (new_levels[4] > old_levels[4]) {
                         std::size_t flat_idx = index3dto1d({i, j, k}, meshparams.ny, meshparams.nz + 1);
                         degraded_z_interfaces[flat_idx] = new_levels[4];
-                        if (k == 0 && bc.z_periodic()) {
+                        if (k == 0 && bcparams.z_periodic()) {
                             degraded_z_interfaces[index3dto1d({i, j, meshparams.nz}, meshparams.ny, meshparams.nz + 1)] = new_levels[4];
                         }
                     }
                     if (new_levels[5] > old_levels[5]) {
                         std::size_t neighbor_idx = index3dto1d({i, j, k+1}, meshparams.ny, meshparams.nz + 1);
                         degraded_z_interfaces[neighbor_idx] = new_levels[5];
-                        if (k + 1 == meshparams.nz && bc.z_periodic()) {
+                        if (k + 1 == meshparams.nz && bcparams.z_periodic()) {
                             degraded_z_interfaces[index3dto1d({i, j, 0}, meshparams.ny, meshparams.nz + 1)] = new_levels[5];
                         }
                     }
@@ -330,11 +330,11 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                             Real alphamin = compute_alpha_neighbor_min(
                                 alpha,
                                 {v, i - ngx, j - ngy, k - ngz},
-                                bc,
+                                params.bc,
                                 scheme.include_corners,
                                 ndim
                             );
-                            if (alphamin >= Real{1}) {is_smooth_extrema = true;}
+                            is_smooth_extrema = alphamin >= Real{1};
                         }
 
                         if (violates_NAD && !is_smooth_extrema) {
@@ -414,7 +414,6 @@ void revise_fluxes(
 }
 
 void mood_loop(const Array& uold, Array& f, Array& g, Array& h, const SolverParams& params, const BoundaryConditions& bc, Real t, Real dt) {
-    const std::size_t ndim = params.mesh.ndim();
     Array unew = get_empty_copy(uold);
     intArray cascade_array(1, uold.get_nx(), uold.get_ny(), uold.get_nz());
     cascade_array.fill(-1);
@@ -429,7 +428,7 @@ void mood_loop(const Array& uold, Array& f, Array& g, Array& h, const SolverPara
             cascade_array,
             troubled_cells,
             params.mesh,
-            bc,
+            params.bc,
             params.scheme.fallback_schemes.size(),
             degraded_at_least_one_cell
         );
