@@ -1,10 +1,10 @@
 #pragma once
 #include <cstddef>
+#include <string>
 #include "array.hpp"
 #include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "hydro.hpp"
-#include "initial_condition_defs.hpp"
 #include "io.hpp"
 #include "mesh.hpp"
 #include "ode.hpp"
@@ -17,7 +17,7 @@ struct SolverParams{
     const IOParams io;
     const MOOD_Scheme scheme;
     const Integrator integrator;
-    const Setup setup;
+    const std::string ic;
     const Real tstop;
     const std::size_t max_steps;
     const bool clip_last_dt;

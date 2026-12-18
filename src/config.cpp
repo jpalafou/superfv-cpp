@@ -15,7 +15,7 @@ namespace {
         int                 nghost = -1;
         int                 nx = -1;
         int                 p = -1;
-        std::string         setup;
+        std::string         ic;
         Real                tstop = -1.0;
 
         // optional config members and their defaults.
@@ -60,12 +60,6 @@ namespace {
         else if (config.integrator == "ssprk2") {integrator = Integrator::ssprk2;}
         else if (config.integrator == "ssprk3") {integrator = Integrator::ssprk3;}
         else {throw std::invalid_argument("unknown integrator: " + config.integrator);}
-
-        Setup setup;
-        if      (config.setup == "sinus") {setup = Setup::SINUS;}
-        else if (config.setup == "square") {setup = Setup::SQUARE;}
-        else if (config.setup == "sod") {setup = Setup::SOD;}
-        else {throw std::invalid_argument("unknown setup: " + config.setup);}
 
         const auto parse_bc = [](const std::string& value) -> BC {
             if      (value == "none") {return BC::none;}
@@ -143,7 +137,7 @@ namespace {
             .io = io,
             .scheme = scheme,
             .integrator = integrator,
-            .setup = setup,
+            .ic = config.ic,
             .tstop = config.tstop,
             .max_steps = config.max_steps,
             .clip_last_dt = config.clip_last_dt
@@ -195,7 +189,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "PAD") {input >> std::boolalpha >> config.PAD;}
         else if (key == "rho_min") {input >> config.rho_min;}
         else if (key == "SED") {input >> std::boolalpha >> config.SED;}
-        else if (key == "setup") {input >> config.setup;}
+        else if (key == "ic") {input >> config.ic;}
         else if (key == "tolerance") {input >> config.tolerance;}
         else if (key == "tstop") {input >> config.tstop;}
         else if (key == "x_lower") {input >> config.x_lower;}
@@ -219,7 +213,7 @@ SolverParams read_config(const std::string& path) {
     if (config.nghost == -1) {throw std::invalid_argument(path + ": missing required key: nghost");}
     if (config.nx == -1) {throw std::invalid_argument(path + ": missing required key: nx");}
     if (config.p == -1) {throw std::invalid_argument(path + ": missing required key: p");}
-    if (config.setup.empty()) {throw std::invalid_argument(path + ": missing required key: setup");}
+    if (config.ic.empty()) {throw std::invalid_argument(path + ": missing required key: ic");}
     if (config.tstop == -1.0) {throw std::invalid_argument(path + ": missing required key: tstop");}
 
     return make_solver_params(config);

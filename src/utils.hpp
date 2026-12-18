@@ -6,6 +6,7 @@
 
 struct ijkCoord{std::size_t i, j, k;};
 struct vijkCoord{std::size_t v, i, j, k;};
+struct xyzCoord{Real x, y = 0, z = 0;};
 
    ijkCoord index1dto3d(    std::size_t  idx, std::size_t ny, std::size_t nz);
 std::size_t index3dto1d(const  ijkCoord idxs, std::size_t ny, std::size_t nz);

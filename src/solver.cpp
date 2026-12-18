@@ -41,9 +41,10 @@ namespace {
 }
 
 Array superfv(const SolverParams& params) {
+    const InitialCondition ic_func = get_initial_condition(params.ic);
     const std::size_t ndim = params.mesh.ndim();
     UniformMesh mesh = UniformMesh(params.mesh);
-    Array uold = ic(mesh, params.scheme.p, params.setup, params.hydro.gamma);
+    Array uold = ic(ic_func, mesh, params.scheme.p, params.hydro.gamma);
     Array f(uold.get_nvars(), uold.get_nx() + 1, uold.get_ny(), uold.get_nz());
     Array g, h;
     if (ndim >= 2) {

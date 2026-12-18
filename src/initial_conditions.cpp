@@ -23,16 +23,15 @@ Array get_array_from_mesh(const UniformMeshParams& meshparams) {
     }
 }
 
-Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const std::vector<Real>& params) {
+Array ic_1d(InitialCondition f, const UniformMesh& mesh, size_t p, Real gamma) {
     UniformMeshParams meshparams = mesh.get_params();
-    const std::size_t ndim = meshparams.ndim();
     Real hx = meshparams.hx();
     Array out = get_array_from_mesh(meshparams);
     size_t ngl = p / 2 + 1;
 
     if (ngl == 1) {
         for (size_t i = 0; i < meshparams.nx; i++) {
-            const Primitives primitive_cell = ic_func(mesh.x_centers()[i], 0.0, 0.0, ndim, params, setup);
+            const Primitives primitive_cell = f({mesh.x_centers()[i]});
             Conservatives conservative_cell = prim_to_cons(primitive_cell, gamma);
             out(cons::rho, i) = conservative_cell.rho;
             out(cons::mx, i) = conservative_cell.m1;
@@ -53,7 +52,7 @@ Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const st
         for (size_t q = 0; q < ngl; q++) {
             Real x = mesh.x_centers()[i] + (quadrature.x[q] * hx / (Real{2}));
             Real w = quadrature.w[q] / Real{2};
-            const Primitives primitive_node = ic_func(x, 0.0, 0.0, ndim, params, setup);
+            const Primitives primitive_node = f({x});
             Conservatives conservative_node = prim_to_cons(primitive_node, gamma);
             rho_ave += w * conservative_node.rho;
             mx_ave  += w * conservative_node.m1;
@@ -71,11 +70,11 @@ Array ic_1d(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const st
     return out;
 }
 
-Array ic(const UniformMesh& mesh, size_t p, Setup setup, Real gamma, const std::vector<Real>& params) {
+Array ic(InitialCondition f, const UniformMesh& mesh, size_t p, Real gamma) {
     const std::size_t ndim = mesh.get_params().ndim();
     switch (ndim) {
         case 1:
-            return ic_1d(mesh, p, setup, gamma, params);
+            return ic_1d(f, mesh, p, gamma);
         case 2:
             throw std::invalid_argument("2D initial conditions not implemented yet.");
         case 3:
