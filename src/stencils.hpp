@@ -100,3 +100,25 @@ namespace conservative_interpolation{
     }
     const Stencil& get(Position pos, std::size_t p);
 }
+
+namespace transverse_integration{
+    inline const Stencil p0_1{1};
+    inline const Stencil p2_3{Real{1} / Real{24}, Real{11} / Real{12}, Real{1} / Real{24}};
+    inline const Stencil p4_5{
+        -Real{17} / Real{5760},
+         Real{77} / Real{1440},
+        Real{863} / Real{960},
+         Real{77} / Real{1440},
+        -Real{17} / Real{5760},
+    };
+    inline const Stencil p6_7{
+           Real{367} / Real{967680},
+          -Real{281} / Real{53760},
+          Real{6361} / Real{107520},
+        Real{215641} / Real{241920},
+          Real{6361} / Real{107520},
+          -Real{281} / Real{53760},
+           Real{367} / Real{967680},
+    };
+    const Stencil& get(std::size_t p);
+}

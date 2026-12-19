@@ -84,3 +84,24 @@ namespace conservative_interpolation{
         }
     }
 }
+
+namespace transverse_integration{
+    const Stencil& get(size_t p) {
+        switch (p) {
+            case 0:
+            case 1:
+                return p0_1;
+            case 2:
+            case 3:
+                return p2_3;
+            case 4:
+            case 5:
+                return p4_5;
+            case 6:
+            case 7:
+                return p6_7;
+            default:
+                throw std::invalid_argument("unsupported p for transverse integration stencil.");
+        }
+    }
+}
