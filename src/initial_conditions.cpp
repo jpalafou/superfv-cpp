@@ -10,7 +10,7 @@
 #include "mesh.hpp"
 #include "quadrature.hpp"
 
-Array ic_1d(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroParams& hydroparams) {
+Array ic_1d(InitialCondition f, const UniformMesh& mesh, std::size_t p, const HydroParams& hydroparams) {
     const UniformMeshParams& params = mesh.get_params();
     const Real h = params.hx();
     Array out(5, params.nx);
@@ -25,11 +25,11 @@ Array ic_1d(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroPa
     return out;
 }
 
-Array ic_2d(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroParams& hydroparams) {
+Array ic_2d(InitialCondition f, const UniformMesh& mesh, std::size_t p, const HydroParams& hydroparams) {
     const UniformMeshParams& params = mesh.get_params();
     Array out(5, params.nx, params.ny);
-    for (size_t i = 0; i < params.nx; ++i) {
-        for (size_t j = 0; j < params.ny; ++j) {
+    for (std::size_t i = 0; i < params.nx; ++i) {
+        for (std::size_t j = 0; j < params.ny; ++j) {
             const xyzCoord center{mesh.x_centers()[i], mesh.y_centers()[j]};
             const Conservatives u = compute_2d_conservative_average(f, p, center, params, hydroparams);
             out(cons::rho, i, j) = u.rho;
@@ -42,7 +42,7 @@ Array ic_2d(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroPa
     return out;
 }
 
-Array ic(InitialCondition f, const UniformMesh& mesh, size_t p, const HydroParams& hydroparams) {
+Array ic(InitialCondition f, const UniformMesh& mesh, std::size_t p, const HydroParams& hydroparams) {
     const std::size_t ndim = mesh.get_params().ndim();
     switch (ndim) {
         case 1:

@@ -19,7 +19,7 @@ namespace {
         const IOParams& params,
         bool stop
     ) {
-        size_t step_number = step_log.back().step_number;
+        std::size_t step_number = step_log.back().step_number;
         if (params.fprint > 0 && (step_number % params.fprint == 0 || stop)) {
             printer(step_log.back(), step_log.front());
         }
@@ -28,7 +28,7 @@ namespace {
     void call_snapshot_writer_when_appropriate(
         const Array& u,
         std::vector<Real>& snapshot_schedule,
-        size_t& snapshot_idx,
+        std::size_t& snapshot_idx,
         Real t,
         const SolverParams& params,
         bool stop

@@ -36,19 +36,19 @@ namespace {
 }
 
 namespace{
-    void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, size_t nghost, Real gamma) {
+    void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, std::size_t nghost, Real gamma) {
         Array ul = get_empty_copy(upad);
         Array ur = get_empty_copy(upad);
         Stencil  left = conservative_interpolation::get(Position::left,  p);
         Stencil right = conservative_interpolation::get(Position::right, p);
-        size_t reach = left.left_reach();
+        std::size_t reach = left.left_reach();
 
         // interpolate left and right faces
-        for (size_t i = reach; i < upad.get_nx() - reach; i++) {
+        for (std::size_t i = reach; i < upad.get_nx() - reach; i++) {
             Array interp1(upad.get_nvars(), 1), interp2(upad.get_nvars(), 1);
             stencil_sweep_1d(upad, interp1, left, i);
             stencil_sweep_1d(upad, interp2, right, i);
-            for (size_t v = 0; v < upad.get_nvars(); v++) {
+            for (std::size_t v = 0; v < upad.get_nvars(); v++) {
                 ul(v, i) = interp1(v, 0);
                 ur(v, i) = interp2(v, 0);
             }
@@ -59,8 +59,8 @@ namespace{
         // u   u | u   u   u   u
         // 0   1   2   3   4   5
 
-        for (size_t i = 0; i < f.get_nx(); i++) {
-            size_t iadj = i + nghost - 1;
+        for (std::size_t i = 0; i < f.get_nx(); i++) {
+            std::size_t iadj = i + nghost - 1;
             Conservatives interp1{
                 ur(cons::rho, iadj),
                 ur(cons::mx, iadj), ur(cons::my, iadj), ur(cons::mz, iadj),
@@ -88,8 +88,8 @@ namespace{
         const Array& upad,
         Array& flux,
         Direction normal,
-        size_t p,
-        size_t nghost,
+        std::size_t p,
+        std::size_t nghost,
         Real gamma
     ) {
         const Stencil& left = conservative_interpolation::get(Position::left, p);
@@ -100,8 +100,8 @@ namespace{
             throw std::invalid_argument("insufficient ghost depth for 2D polynomial fluxes");
         }
         const bool xnormal = normal == Direction::x;
-        const size_t normal_axis = xnormal ? 1 : 2;
-        const size_t  trans_axis = xnormal ? 2 : 1;
+        const std::size_t normal_axis = xnormal ? 1 : 2;
+        const std::size_t  trans_axis = xnormal ? 2 : 1;
 
         Array        wl = get_empty_copy(upad);
         Array        wr = get_empty_copy(upad);
@@ -109,23 +109,23 @@ namespace{
         Array    fnodal = get_empty_copy(upad);
 
         // interpolate midplane
-        const size_t  xc_reach = xnormal ? 0 : center.left_reach();
-        const size_t  yc_reach = xnormal ? center.left_reach() : 0;
-        for (size_t i = xc_reach; i < upad.get_nx() - xc_reach; i++) {
-            for (size_t j = yc_reach; j < upad.get_ny() - yc_reach; j++) {
+        const std::size_t  xc_reach = xnormal ? 0 : center.left_reach();
+        const std::size_t  yc_reach = xnormal ? center.left_reach() : 0;
+        for (std::size_t i = xc_reach; i < upad.get_nx() - xc_reach; i++) {
+            for (std::size_t j = yc_reach; j < upad.get_ny() - yc_reach; j++) {
                 Array interp(upad.get_nvars(), 1, 1);
                 stencil_sweep_2d(upad, interp, center, trans_axis, i, j);
-                for (size_t v = 0; v < upad.get_nvars(); v++) {
+                for (std::size_t v = 0; v < upad.get_nvars(); v++) {
                     umidplane(v, i, j) = interp(v, 0, 0);
                 }
             }
         }
 
         // interpolate left and right face nodes, converting to primitives
-        const size_t xlr_reach = xnormal ? left.left_reach() : xc_reach;
-        const size_t ylr_reach = xnormal ? yc_reach : left.left_reach();
-        for (size_t i = xlr_reach; i < umidplane.get_nx()  - xlr_reach; i++) {
-            for (size_t j = ylr_reach; j < umidplane.get_ny() - ylr_reach; j++) {
+        const std::size_t xlr_reach = xnormal ? left.left_reach() : xc_reach;
+        const std::size_t ylr_reach = xnormal ? yc_reach : left.left_reach();
+        for (std::size_t i = xlr_reach; i < umidplane.get_nx()  - xlr_reach; i++) {
+            for (std::size_t j = ylr_reach; j < umidplane.get_ny() - ylr_reach; j++) {
                 Array u0(umidplane.get_nvars(), 1, 1), u1(umidplane.get_nvars(), 1, 1);
                 stencil_sweep_2d(umidplane, u0, left, normal_axis, i, j);
                 stencil_sweep_2d(umidplane, u1, right, normal_axis, i, j);
@@ -153,14 +153,14 @@ namespace{
         }
 
         // compute nodal fluxes
-        const size_t istopf = xnormal ? flux.get_nx() : wl.get_nx() - xc_reach;
-        const size_t jstopf = xnormal ? wl.get_ny() - yc_reach : flux.get_ny();
-        for (size_t i = xc_reach; i < istopf; i++) {
-            for (size_t j = yc_reach; j < jstopf; j++) {
-                const size_t i1 = xnormal ? i + nghost : i;
-                const size_t j1 = xnormal ? j : j + nghost;
-                const size_t i0 = xnormal ? i1 - 1 : i1;
-                const size_t j0 = xnormal ? j1 : j1 - 1;
+        const std::size_t istopf = xnormal ? flux.get_nx() : wl.get_nx() - xc_reach;
+        const std::size_t jstopf = xnormal ? wl.get_ny() - yc_reach : flux.get_ny();
+        for (std::size_t i = xc_reach; i < istopf; i++) {
+            for (std::size_t j = yc_reach; j < jstopf; j++) {
+                const std::size_t i1 = xnormal ? i + nghost : i;
+                const std::size_t j1 = xnormal ? j : j + nghost;
+                const std::size_t i0 = xnormal ? i1 - 1 : i1;
+                const std::size_t j0 = xnormal ? j1 : j1 - 1;
                 Primitives lower{
                     wr(prim::rho, i0, j0), 
                     wr(prim::vx, i0, j0), wr(prim::vy, i0, j0), wr(prim::vz, i0, j0), 
@@ -220,7 +220,7 @@ void update_polynomial_fluxes(
 
 namespace {
     // Primitive time slopes from the limited changes across one cell.
-    Primitives hancock_predictor_1d(const Array& w, const Array& wslope, size_t i, Real gamma, Real h) {
+    Primitives hancock_predictor_1d(const Array& w, const Array& wslope, std::size_t i, Real gamma, Real h) {
         const Real rho = w(prim::rho, i);
         const Real vx = w(prim::vx, i);
         const Real dvx = wslope(prim::vx, i);
@@ -243,15 +243,15 @@ namespace {
         constexpr std::size_t reach = 1;
 
         // Limited primitive slopes
-        for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
-            for (size_t v = 0; v < wpad.get_nvars(); v++) {
+        for (std::size_t i = reach; i < wpad.get_nx() - reach; i++) {
+            for (std::size_t v = 0; v < wpad.get_nvars(); v++) {
                 wslope(v, i) = compute_1d_MUSCL_slope(wpad(v, i - 1), wpad(v, i), wpad(v, i + 1), limiter);
             }
         }
 
         if (dt > 0) {
             const Real half_dt = dt / Real{2};
-            for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
+            for (std::size_t i = reach; i < wpad.get_nx() - reach; i++) {
                 Primitives dwdt = hancock_predictor_1d(wpad, wslope, i, gamma, h);
                 wpad(prim::rho, i) += half_dt * dwdt.rho;
                 wpad(prim::vx,  i) += half_dt * dwdt.v1;
@@ -261,8 +261,8 @@ namespace {
             }
         }
 
-        for (size_t i = reach; i < wpad.get_nx() - reach; i++) {
-            for (size_t v = 0; v < wpad.get_nvars(); v++) {
+        for (std::size_t i = reach; i < wpad.get_nx() - reach; i++) {
+            for (std::size_t v = 0; v < wpad.get_nvars(); v++) {
                 wl(v, i) = wpad(v, i) - (Real{0.5} * wslope(v, i));
                 wr(v, i) = wpad(v, i) + (Real{0.5} * wslope(v, i));
             }
@@ -273,8 +273,8 @@ namespace {
         // u   u | u   u   u   u
         // 0   1   2   3   4   5
 
-        for (size_t i = 0; i < f.get_nx(); i++) {
-            size_t iadj = i + nghost - 1;
+        for (std::size_t i = 0; i < f.get_nx(); i++) {
+            std::size_t iadj = i + nghost - 1;
             Primitives interp1{
                 wr(prim::rho, iadj),
                 wr(prim::vx, iadj), wr(prim::vy, iadj), wr(prim::vz, iadj),
@@ -297,11 +297,11 @@ namespace {
     }
 
     Primitives hancock_predictor_2d(const Array& w, const Array& sx, const Array& sy,
-                                   size_t i, size_t j, Real gamma, Real hx, Real hy) {
+                                   std::size_t i, std::size_t j, Real gamma, Real hx, Real hy) {
         const Real rho = w(prim::rho, i, j), P = w(prim::P, i, j);
         const Real vx = w(prim::vx, i, j), vy = w(prim::vy, i, j);
         const Real div = sx(prim::vx, i, j) / hx + sy(prim::vy, i, j) / hy;
-        const auto advection = [&](size_t v) {
+        const auto advection = [&](std::size_t v) {
             return vx * sx(v, i, j) / hx + vy * sy(v, i, j) / hy;
         };
         return {
@@ -314,15 +314,15 @@ namespace {
     }
 
     void update_2d_MUSCL_fluxes(const Array& upad, Array& f, Array& g, SlopeLimiter limiter,
-                                size_t nghost, Real gamma, Real hx, Real hy, Real dt) {
+                                std::size_t nghost, Real gamma, Real hx, Real hy, Real dt) {
         if (nghost < 2) {throw std::invalid_argument("2D MUSCL fluxes need two ghost layers");}
         Array w = get_empty_copy(upad);
         cons_to_prim_array(upad, w, gamma);
         Array sx = get_empty_copy(w), sy = get_empty_copy(w);
         // Both cells sharing a boundary face need slopes, including the exterior cell.
-        for (size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
-            for (size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
-                for (size_t v = 0; v < w.get_nvars(); ++v) {
+        for (std::size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
+            for (std::size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
+                for (std::size_t v = 0; v < w.get_nvars(); ++v) {
                     sx(v, i, j) = compute_1d_MUSCL_slope(w(v, i - 1, j), w(v, i, j), w(v, i + 1, j), limiter);
                     sy(v, i, j) = compute_1d_MUSCL_slope(w(v, i, j - 1), w(v, i, j), w(v, i, j + 1), limiter);
                 }
@@ -330,8 +330,8 @@ namespace {
         }
         if (dt > 0) {
             const Real half_dt = dt / Real{2};
-            for (size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
-                for (size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
+            for (std::size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
+                for (std::size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
                     const Primitives dwdt = hancock_predictor_2d(w, sx, sy, i, j, gamma, hx, hy);
                     w(prim::rho, i, j) += half_dt * dwdt.rho;
                     w(prim::vx,  i, j) += half_dt * dwdt.v1;
@@ -342,13 +342,13 @@ namespace {
             }
         }
 
-        const auto face_state = [&w](const Array& slope, size_t i, size_t j, Real offset) {
-            const auto value = [&](size_t v) {return w(v, i, j) + offset * slope(v, i, j);};
+        const auto face_state = [&w](const Array& slope, std::size_t i, std::size_t j, Real offset) {
+            const auto value = [&](std::size_t v) {return w(v, i, j) + offset * slope(v, i, j);};
             return Primitives{value(prim::rho), value(prim::vx), value(prim::vy), value(prim::vz), value(prim::P)};
         };
-        for (size_t i = 0; i < f.get_nx(); ++i) {
-            for (size_t j = 0; j < f.get_ny(); ++j) {
-                const size_t ii = i + nghost, jj = j + nghost;
+        for (std::size_t i = 0; i < f.get_nx(); ++i) {
+            for (std::size_t j = 0; j < f.get_ny(); ++j) {
+                const std::size_t ii = i + nghost, jj = j + nghost;
                 Primitives lower = face_state(sx, ii - 1, jj, 0.5);
                 Primitives upper = face_state(sx, ii, jj, -0.5);
                 const Conservatives flux = llf(lower, upper, gamma);
@@ -359,9 +359,9 @@ namespace {
                 f(cons::E, i, j) = flux.E;
             }
         }
-        for (size_t i = 0; i < g.get_nx(); ++i) {
-            for (size_t j = 0; j < g.get_ny(); ++j) {
-                const size_t ii = i + nghost, jj = j + nghost;
+        for (std::size_t i = 0; i < g.get_nx(); ++i) {
+            for (std::size_t j = 0; j < g.get_ny(); ++j) {
+                const std::size_t ii = i + nghost, jj = j + nghost;
                 Primitives lower = face_state(sy, ii, jj - 1, 0.5);
                 Primitives upper = face_state(sy, ii, jj, -0.5);
                 std::swap(lower.v1, lower.v2);
@@ -444,8 +444,8 @@ void update_fluxes_and_revise_if_mood(
 
 namespace{
     void update_dudt_1d(Array& dudt, const Array& f, Real hx) {
-        for (size_t v = 0; v < dudt.get_nvars(); v++) {
-            for (size_t i = 0; i < dudt.get_nx(); i++) {
+        for (std::size_t v = 0; v < dudt.get_nvars(); v++) {
+            for (std::size_t i = 0; i < dudt.get_nx(); i++) {
                 dudt(v, i) = -(f(v, i+1) - f(v, i)) / hx;
             }
         }
@@ -453,9 +453,9 @@ namespace{
     }
 
     void update_dudt_2d(Array& dudt, const Array& f, const Array& g, Real hx, Real hy) {
-        for (size_t v = 0; v < dudt.get_nvars(); v++) {
-            for (size_t i = 0; i < dudt.get_nx(); i++) {
-                for (size_t j = 0; j < dudt.get_ny(); j++) {
+        for (std::size_t v = 0; v < dudt.get_nvars(); v++) {
+            for (std::size_t i = 0; i < dudt.get_nx(); i++) {
+                for (std::size_t j = 0; j < dudt.get_ny(); j++) {
                     dudt(v, i, j)  = -(f(v, i+1, j) - f(v, i, j)) / hx;
                     dudt(v, i, j) += -(g(v, i, j+1) - g(v, i, j)) / hy;
                 }
@@ -465,10 +465,10 @@ namespace{
     }
 
     void update_dudt_3d(Array& dudt, const Array& f, const Array& g, const Array& h, Real hx, Real hy, Real hz) {
-        for (size_t v = 0; v < dudt.get_nvars(); v++) {
-            for (size_t i = 0; i < dudt.get_nx(); i++) {
-                for (size_t j = 0; j < dudt.get_ny(); j++) {
-                    for (size_t k = 0; k < dudt.get_nz(); k++) {
+        for (std::size_t v = 0; v < dudt.get_nvars(); v++) {
+            for (std::size_t i = 0; i < dudt.get_nx(); i++) {
+                for (std::size_t j = 0; j < dudt.get_ny(); j++) {
+                    for (std::size_t k = 0; k < dudt.get_nz(); k++) {
                         dudt(v, i, j, k)  = -(f(v, i+1, j, k) - f(v, i, j, k)) / hx;
                         dudt(v, i, j, k) += -(g(v, i, j+1, k) - g(v, i, j, k)) / hy;
                         dudt(v, i, j, k) += -(h(v, i, j, k+1) - h(v, i, j, k)) / hz;
@@ -500,7 +500,7 @@ void update_dudt(Array& dudt, const Array& f, const Array& g, const Array& h, co
 namespace {
     Real compute_1d_dt(const Array& u, Real cfl, Real gamma, Real hx) {
         Real max_speed_over_length = 0.0;
-        for (size_t i = 0; i < u.get_nx(); i++) {
+        for (std::size_t i = 0; i < u.get_nx(); i++) {
             Conservatives cons{
                 u(cons::rho, i),
                 u(cons::mx, i), u(cons::my, i), u(cons::mz, i),
@@ -518,8 +518,8 @@ namespace {
 
     Real compute_2d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy) {
         Real max_speed_over_length_sum = 0.0;
-        for (size_t i = 0; i < u.get_nx(); i++) {
-            for (size_t j = 0; j < u.get_ny(); j++) {
+        for (std::size_t i = 0; i < u.get_nx(); i++) {
+            for (std::size_t j = 0; j < u.get_ny(); j++) {
                 Conservatives cons{
                     u(cons::rho, i, j),
                     u(cons::mx, i, j), u(cons::my, i, j), u(cons::mz, i, j),
@@ -541,9 +541,9 @@ namespace {
 
     Real compute_3d_dt(const Array& u, Real cfl, Real gamma, Real hx, Real hy, Real hz) {
         Real max_speed_over_length_sum = 0.0;
-        for (size_t i = 0; i < u.get_nx(); i++) {
-            for (size_t j = 0; j < u.get_ny(); j++) {
-                for (size_t k = 0; k < u.get_nz(); k++) {
+        for (std::size_t i = 0; i < u.get_nx(); i++) {
+            for (std::size_t j = 0; j < u.get_ny(); j++) {
+                for (std::size_t k = 0; k < u.get_nz(); k++) {
                     Real rho = u(cons::rho, i, j, k);
                     Real  mx = u(cons::mx, i, j, k);
                     Real  my = u(cons::my, i, j, k);

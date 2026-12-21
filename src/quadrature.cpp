@@ -10,7 +10,7 @@
 #include "utils.hpp"
 
 namespace gauss_legendre {
-    const Quadrature& get(size_t n) {
+    const Quadrature& get(std::size_t n) {
         switch (n) {
             case 2:
                 return q2;

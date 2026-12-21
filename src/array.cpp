@@ -109,10 +109,10 @@ ArrayT<T> get_empty_copy(const ArrayT<T>& arr) {return ArrayT<T>(arr.get_nvars()
 template<typename T>
 void copy_contents(const ArrayT<T>& arr1, ArrayT<T>& arr2) {
     if (!has_same_shape(arr1, arr2)) {throw std::invalid_argument("arr1 and arr2 must have same shape.");}
-    for (size_t v = 0; v < arr1.get_nvars(); v++) {
-        for (size_t i = 0; i < arr1.get_nx(); i++) {
-            for (size_t j = 0; j < arr1.get_ny(); j++) {
-                for (size_t k = 0; k < arr1.get_nz(); k++) {
+    for (std::size_t v = 0; v < arr1.get_nvars(); v++) {
+        for (std::size_t i = 0; i < arr1.get_nx(); i++) {
+            for (std::size_t j = 0; j < arr1.get_ny(); j++) {
+                for (std::size_t k = 0; k < arr1.get_nz(); k++) {
                     arr2(v, i, j, k) = arr1(v, i, j, k);
                 }
             }

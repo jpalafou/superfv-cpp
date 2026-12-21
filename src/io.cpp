@@ -18,11 +18,11 @@
 #include "mesh.hpp"
 #include "utils.hpp"
 
-StepSummary get_step_summary(const Array& u, size_t step_number, Real t) {
+StepSummary get_step_summary(const Array& u, std::size_t step_number, Real t) {
     StepSummary out{.step_number=step_number, .t=t, .wall_time=std::chrono::steady_clock::now()};
-    for (size_t i = 0; i < u.get_nx(); i++) {
-        for (size_t j = 0; j < u.get_ny(); j++) {
-            for (size_t k = 0; k < u.get_nz(); k++) {
+    for (std::size_t i = 0; i < u.get_nx(); i++) {
+        for (std::size_t j = 0; j < u.get_ny(); j++) {
+            for (std::size_t k = 0; k < u.get_nz(); k++) {
                 // update step summary
                 if (u(cons::rho, i, j, k) > out.rhomax){
                     out.rhomax = u(cons::rho, i, j, k);

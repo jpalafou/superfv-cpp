@@ -9,13 +9,13 @@
 
 Stencil::Stencil(          std::vector<Real> weights_vector) : weights(weights_vector) {};
 Stencil::Stencil(std::initializer_list<Real>         values) :         weights(values) {};
-const Real& Stencil::operator[](size_t i) const {return weights[i];}
-size_t        Stencil::size() const {return   weights.size();}
-size_t  Stencil::left_reach() const {return       size() / 2;}
-size_t Stencil::right_reach() const {return (size() - 1) / 2;}
+const Real& Stencil::operator[](std::size_t i) const {return weights[i];}
+std::size_t        Stencil::size() const {return   weights.size();}
+std::size_t  Stencil::left_reach() const {return       size() / 2;}
+std::size_t Stencil::right_reach() const {return (size() - 1) / 2;}
 
 namespace conservative_interpolation{
-    const Stencil& get(Position pos, size_t p) {
+    const Stencil& get(Position pos, std::size_t p) {
         switch (pos) {
             case Position::left: {
                 switch (p) {
@@ -86,7 +86,7 @@ namespace conservative_interpolation{
 }
 
 namespace transverse_integration{
-    const Stencil& get(size_t p) {
+    const Stencil& get(std::size_t p) {
         switch (p) {
             case 0:
             case 1:

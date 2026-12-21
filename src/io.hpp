@@ -17,7 +17,7 @@ struct IOParams {
 };
 
 struct StepSummary {
-    size_t step_number;
+    std::size_t step_number;
     Real t;
     std::chrono::steady_clock::time_point wall_time;
     Real rhomax = std::numeric_limits<Real>::lowest();
@@ -25,7 +25,7 @@ struct StepSummary {
     Real Etotal = 0.0;
 };
 
-StepSummary get_step_summary(const Array& u, size_t step_number, Real t);
+StepSummary get_step_summary(const Array& u, std::size_t step_number, Real t);
 
 void printer(const StepSummary& step_summary, const StepSummary& initial_summary);
 
