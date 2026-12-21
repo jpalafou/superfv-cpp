@@ -18,6 +18,22 @@ struct HydroParams {
 struct    Primitives {Real rho, v1, v2, v3, P;};
 struct Conservatives {Real rho, m1, m2, m3, E;};
 
+Primitives primitives_at(const Array& w, std::size_t i);
+Primitives primitives_at(const Array& w, std::size_t i, std::size_t j);
+Primitives primitives_at(const Array& w, std::size_t i, std::size_t j, std::size_t k);
+
+Conservatives conservatives_at(const Array& u, std::size_t i);
+Conservatives conservatives_at(const Array& u, std::size_t i, std::size_t j);
+Conservatives conservatives_at(const Array& u, std::size_t i, std::size_t j, std::size_t k);
+
+void set_primitives(Array& w, const Primitives& value, std::size_t i);
+void set_primitives(Array& w, const Primitives& value, std::size_t i, std::size_t j);
+void set_primitives(Array& w, const Primitives& value, std::size_t i, std::size_t j, std::size_t k);
+
+void set_conservatives(Array& u, const Conservatives& value, std::size_t i);
+void set_conservatives(Array& u, const Conservatives& value, std::size_t i, std::size_t j);
+void set_conservatives(Array& u, const Conservatives& value, std::size_t i, std::size_t j, std::size_t k);
+
 Real            prim_to_cs(const Primitives& w,    Real gamma);
 Primitives    cons_to_prim(const Conservatives& u, Real gamma);
 Conservatives prim_to_cons(const Primitives& w,    Real gamma);

@@ -60,27 +60,10 @@ namespace{
         // 0   1   2   3   4   5
 
         for (std::size_t i = 0; i < f.get_nx(); i++) {
-            std::size_t iadj = i + nghost - 1;
-            Conservatives interp1{
-                ur(cons::rho, iadj),
-                ur(cons::mx, iadj), ur(cons::my, iadj), ur(cons::mz, iadj),
-                ur(cons::E, iadj)
-            };
-            iadj++;
-            Conservatives interp2{
-                ul(cons::rho, iadj),
-                ul(cons::mx, iadj), ul(cons::my, iadj), ul(cons::mz, iadj),
-                ul(cons::E, iadj)
-            };
-            Primitives wl = cons_to_prim(interp1, hydroparams.gamma);
-            Primitives wr = cons_to_prim(interp2, hydroparams.gamma);
-            Conservatives numflux = riemann_solver(wl, wr, hydroparams);
-
-            f(cons::rho, i) = numflux.rho;
-            f(cons::mx, i) = numflux.m1;
-            f(cons::my, i) = numflux.m2;
-            f(cons::mz, i) = numflux.m3;
-            f(cons::E, i) = numflux.E;
+            const std::size_t iadj = i + nghost - 1;
+            const Primitives wl = cons_to_prim(conservatives_at(ur, iadj), hydroparams.gamma);
+            const Primitives wr = cons_to_prim(conservatives_at(ul, iadj + 1), hydroparams.gamma);
+            set_conservatives(f, riemann_solver(wl, wr, hydroparams), i);
         }
     }
 
@@ -130,25 +113,8 @@ namespace{
                 stencil_sweep_2d(umidplane, u0, left, normal_axis, i, j);
                 stencil_sweep_2d(umidplane, u1, right, normal_axis, i, j);
 
-                Primitives w0 = cons_to_prim(
-                    {u0(cons::rho), u0(cons::mx), u0(cons::my), u0(cons::mz), u0(cons::E)},
-                    hydroparams.gamma
-                );
-                Primitives w1 = cons_to_prim(
-                    {u1(cons::rho), u1(cons::mx), u1(cons::my), u1(cons::mz), u1(cons::E)},
-                    hydroparams.gamma
-                );
-
-                wl(prim::rho, i, j) = w0.rho;
-                wl( prim::vx, i, j) = w0.v1;
-                wl( prim::vy, i, j) = w0.v2;
-                wl( prim::vz, i, j) = w0.v3;
-                wl(  prim::P, i, j) = w0.P;
-                wr(prim::rho, i, j) = w1.rho;
-                wr( prim::vx, i, j) = w1.v1;
-                wr( prim::vy, i, j) = w1.v2;
-                wr( prim::vz, i, j) = w1.v3;
-                wr(  prim::P, i, j) = w1.P;
+                set_primitives(wl, cons_to_prim(conservatives_at(u0, 0), hydroparams.gamma), i, j);
+                set_primitives(wr, cons_to_prim(conservatives_at(u1, 0), hydroparams.gamma), i, j);
             }
         }
 
@@ -161,27 +127,15 @@ namespace{
                 const std::size_t j1 = xnormal ? j : j + nghost;
                 const std::size_t i0 = xnormal ? i1 - 1 : i1;
                 const std::size_t j0 = xnormal ? j1 : j1 - 1;
-                Primitives lower{
-                    wr(prim::rho, i0, j0), 
-                    wr(prim::vx, i0, j0), wr(prim::vy, i0, j0), wr(prim::vz, i0, j0), 
-                    wr(prim::P, i0, j0)
-                };
-                Primitives upper{
-                    wl(prim::rho, i1, j1), 
-                    wl(prim::vx, i1, j1), wl(prim::vy, i1, j1), wl(prim::vz, i1, j1), 
-                    wl(prim::P, i1, j1)
-                };
+                Primitives lower = primitives_at(wr, i0, j0);
+                Primitives upper = primitives_at(wl, i1, j1);
                 if (!xnormal) {
                     std::swap(lower.v1, lower.v2);
                     std::swap(upper.v1, upper.v2);
                 }
                 Conservatives flux_node = riemann_solver(lower, upper, hydroparams);
                 if (!xnormal) {std::swap(flux_node.m1, flux_node.m2);}
-                fnodal(cons::rho, i, j) = flux_node.rho;
-                fnodal(cons::mx, i, j) = flux_node.m1;
-                fnodal(cons::my, i, j) = flux_node.m2;
-                fnodal(cons::mz, i, j) = flux_node.m3;
-                fnodal(cons::E, i, j) = flux_node.E;
+                set_conservatives(fnodal, flux_node, i, j);
             }
         }
 
@@ -219,14 +173,6 @@ void update_polynomial_fluxes(
 }
 
 namespace {
-    Primitives primitives_at(const Array& w, std::size_t i, std::size_t j = 0) {
-        return {
-            w(prim::rho, i, j),
-            w(prim::vx, i, j), w(prim::vy, i, j), w(prim::vz, i, j),
-            w(prim::P, i, j)
-        };
-    }
-
     // Primitive time slopes from the limited changes across one cell.
     Primitives hancock_predictor_1d(const Primitives& w, const Primitives& dw, Real gamma, Real h) {
         return {
@@ -282,15 +228,9 @@ namespace {
 
         for (std::size_t i = 0; i < f.get_nx(); i++) {
             const std::size_t iadj = i + nghost - 1;
-            Primitives interp1 = primitives_at(wr, iadj);
-            Primitives interp2 = primitives_at(wl, iadj + 1);
-            Conservatives numflux = riemann_solver(interp1, interp2, hydroparams);
-
-            f(cons::rho, i) = numflux.rho;
-            f(cons::mx, i) = numflux.m1;
-            f(cons::my, i) = numflux.m2;
-            f(cons::mz, i) = numflux.m3;
-            f(cons::E, i) = numflux.E;
+            const Primitives lower = primitives_at(wr, iadj);
+            const Primitives upper = primitives_at(wl, iadj + 1);
+            set_conservatives(f, riemann_solver(lower, upper, hydroparams), i);
         }
     }
 
@@ -349,12 +289,7 @@ namespace {
                 const std::size_t ii = i + nghost, jj = j + nghost;
                 Primitives lower = face_state(sx, ii - 1, jj, 0.5);
                 Primitives upper = face_state(sx, ii, jj, -0.5);
-                const Conservatives flux = riemann_solver(lower, upper, hydroparams);
-                f(cons::rho, i, j) = flux.rho;
-                f(cons::mx, i, j) = flux.m1;
-                f(cons::my, i, j) = flux.m2;
-                f(cons::mz, i, j) = flux.m3;
-                f(cons::E, i, j) = flux.E;
+                set_conservatives(f, riemann_solver(lower, upper, hydroparams), i, j);
             }
         }
         for (std::size_t i = 0; i < g.get_nx(); ++i) {
@@ -364,12 +299,9 @@ namespace {
                 Primitives upper = face_state(sy, ii, jj, -0.5);
                 std::swap(lower.v1, lower.v2);
                 std::swap(upper.v1, upper.v2);
-                const Conservatives flux = riemann_solver(lower, upper, hydroparams);
-                g(cons::rho, i, j) = flux.rho;
-                g(cons::mx, i, j) = flux.m2;
-                g(cons::my, i, j) = flux.m1;
-                g(cons::mz, i, j) = flux.m3;
-                g(cons::E, i, j) = flux.E;
+                Conservatives flux = riemann_solver(lower, upper, hydroparams);
+                std::swap(flux.m1, flux.m2);
+                set_conservatives(g, flux, i, j);
             }
         }
     }
@@ -499,12 +431,7 @@ namespace {
     Real compute_1d_dt(const Array& u, Real cfl, Real gamma, Real hx) {
         Real max_speed_over_length = 0.0;
         for (std::size_t i = 0; i < u.get_nx(); i++) {
-            Conservatives cons{
-                u(cons::rho, i),
-                u(cons::mx, i), u(cons::my, i), u(cons::mz, i),
-                u(cons::E, i)
-            };
-            Primitives prim = cons_to_prim(cons, gamma);
+            const Primitives prim = cons_to_prim(conservatives_at(u, i), gamma);
             Real s = prim_to_cs(prim, gamma);
             s += std::abs(prim.v1);
             max_speed_over_length = std::max(s / hx, max_speed_over_length);
@@ -518,12 +445,7 @@ namespace {
         Real max_speed_over_length_sum = 0.0;
         for (std::size_t i = 0; i < u.get_nx(); i++) {
             for (std::size_t j = 0; j < u.get_ny(); j++) {
-                Conservatives cons{
-                    u(cons::rho, i, j),
-                    u(cons::mx, i, j), u(cons::my, i, j), u(cons::mz, i, j),
-                    u(cons::E, i, j)
-                };
-                Primitives prim = cons_to_prim(cons, gamma);
+                const Primitives prim = cons_to_prim(conservatives_at(u, i, j), gamma);
                 Real cs = prim_to_cs(prim, gamma);
                 Real speed_over_length_sum = (std::abs(prim.v1) + cs) / hx;
                 speed_over_length_sum       += (std::abs(prim.v2) + cs) / hy;
@@ -542,13 +464,7 @@ namespace {
         for (std::size_t i = 0; i < u.get_nx(); i++) {
             for (std::size_t j = 0; j < u.get_ny(); j++) {
                 for (std::size_t k = 0; k < u.get_nz(); k++) {
-                    Real rho = u(cons::rho, i, j, k);
-                    Real  mx = u(cons::mx, i, j, k);
-                    Real  my = u(cons::my, i, j, k);
-                    Real  mz = u(cons::mz, i, j, k);
-                    Real   E = u(cons::E, i, j, k);
-                    Conservatives cons{rho, mx, my, mz, E};
-                    Primitives prim = cons_to_prim(cons, gamma);
+                    const Primitives prim = cons_to_prim(conservatives_at(u, i, j, k), gamma);
                     Real cs = prim_to_cs(prim, gamma);
                     Real speed_over_length_sum =   (std::abs(prim.v1) + cs) / hx;
                     speed_over_length_sum       += (std::abs(prim.v2) + cs) / hy;

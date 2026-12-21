@@ -34,11 +34,7 @@ void double_mach_bottom(Array& ubc, const BC_Context& context) {
     }
     const Conservatives inflow = prim_to_cons(double_mach_inflow(x, context.t), context.hydroparams.gamma);
     const ijkCoord cell = context.cell;
-    ubc(cons::rho, cell.i, cell.j) = inflow.rho;
-    ubc(cons::mx, cell.i, cell.j) = inflow.m1;
-    ubc(cons::my, cell.i, cell.j) = inflow.m2;
-    ubc(cons::mz, cell.i, cell.j) = inflow.m3;
-    ubc(cons::E, cell.i, cell.j) = inflow.E;
+    set_conservatives(ubc, inflow, cell.i, cell.j);
 }
 
 BoundaryCondition get_boundary_condition(std::string_view name) {

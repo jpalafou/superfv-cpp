@@ -112,11 +112,7 @@ void apply_dirichlet_bc(Array& u, const BC_Context& context) {
         default:
             throw std::invalid_argument("Dirichlet BC requires a 1D, 2D or 3D mesh");
     }
-    u(cons::rho, i.i, i.j, i.k) = cell.rho;
-    u(cons::mx, i.i, i.j, i.k) = cell.m1;
-    u(cons::my, i.i, i.j, i.k) = cell.m2;
-    u(cons::mz, i.i, i.j, i.k) = cell.m3;
-    u(cons::E, i.i, i.j, i.k) = cell.E;
+    set_conservatives(u, cell, i.i, i.j, i.k);
 }
 
 bool BC_Params::x_periodic() const {return x_lower == "periodic" && x_upper == "periodic";}

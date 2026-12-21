@@ -16,11 +16,7 @@ Array ic_1d(InitialCondition f, const UniformMesh& mesh, std::size_t p, const Hy
     Array out(5, params.nx);
     for (std::size_t i = 0; i < params.nx; ++i) {
         const Conservatives u = compute_1d_conservative_average(f, p, {mesh.x_centers()[i]}, h, hydroparams);
-        out(cons::rho, i) = u.rho;
-        out(cons::mx, i) = u.m1;
-        out(cons::my, i) = u.m2;
-        out(cons::mz, i) = u.m3;
-        out(cons::E, i) = u.E;
+        set_conservatives(out, u, i);
     }
     return out;
 }
@@ -32,11 +28,7 @@ Array ic_2d(InitialCondition f, const UniformMesh& mesh, std::size_t p, const Hy
         for (std::size_t j = 0; j < params.ny; ++j) {
             const xyzCoord center{mesh.x_centers()[i], mesh.y_centers()[j]};
             const Conservatives u = compute_2d_conservative_average(f, p, center, params, hydroparams);
-            out(cons::rho, i, j) = u.rho;
-            out(cons::mx, i, j) = u.m1;
-            out(cons::my, i, j) = u.m2;
-            out(cons::mz, i, j) = u.m3;
-            out(cons::E, i, j) = u.E;
+            set_conservatives(out, u, i, j);
         }
     }
     return out;
