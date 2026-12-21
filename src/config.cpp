@@ -31,7 +31,7 @@ namespace {
         // optional config members and their defaults.
         Real                cfl = 0.8;
         bool                clip_last_dt = true;
-        std::string         fallback_cascade = "MUSCL";
+        std::string         fallback_cascade = "muscl";
         std::size_t         fprint = 0;
         Real                gamma = 1.4;
         bool                include_corners = true;
@@ -46,7 +46,7 @@ namespace {
         Real                P_min = 1e-12;
         bool                PAD = true;
         Real                rho_min = 1e-12;
-        std::string         riemann_solver = "HLLC";
+        std::string         riemann_solver = "hllc";
         bool                SED = true;
         Real                tolerance = 1e-5;
         std::string         x_lower = "periodic";
@@ -75,8 +75,8 @@ namespace {
         const auto parse_fallback_cascade = [](const std::string& value) -> FallbackCascade {
             if      (value == "none") {return FallbackCascade::none;}
             else if (value == "full") {return FallbackCascade::full;}
-            else if (value == "MUSCL") {return FallbackCascade::MUSCL;}
-            else if (value == "MUSCL0") {return FallbackCascade::MUSCL0;}
+            else if (value == "muscl") {return FallbackCascade::MUSCL;}
+            else if (value == "muscl0") {return FallbackCascade::MUSCL0;}
             else {throw std::invalid_argument("unknown fallback cascade: " + value);}
         };
 
@@ -88,8 +88,8 @@ namespace {
         };
 
         const auto parse_riemann_solver = [](const std::string& value) -> RiemannSolver {
-            if      (value == "LLF" || value == "llf") {return RiemannSolver::LLF;}
-            else if (value == "HLLC" || value == "hllc") {return RiemannSolver::HLLC;}
+            if      (value == "llf") {return RiemannSolver::LLF;}
+            else if (value == "hllc") {return RiemannSolver::HLLC;}
             else {throw std::invalid_argument("unknown Riemann solver: " + value);}
         };
 
