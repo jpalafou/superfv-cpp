@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
+#include <utility>
 
 #include "array.hpp"
 #include "boundary_conditions.hpp"
@@ -35,7 +36,23 @@ namespace {
     }
 }
 
-namespace{
+namespace {
+    Conservatives normal_riemann_solver(Primitives lower, Primitives upper, const HydroParams& hydroparams, Direction normal) {
+        if (normal == Direction::x) {return riemann_solver(lower, upper, hydroparams);}
+
+        // SuperFV orders the components as (y, x, z) or (z, x, y).
+        if (normal == Direction::z) {
+            std::swap(lower.v2, lower.v3);
+            std::swap(upper.v2, upper.v3);
+        }
+        std::swap(lower.v1, lower.v2);
+        std::swap(upper.v1, upper.v2);
+        Conservatives flux = riemann_solver(lower, upper, hydroparams);
+        std::swap(flux.m1, flux.m2);
+        if (normal == Direction::z) {std::swap(flux.m2, flux.m3);}
+        return flux;
+    }
+
     void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, std::size_t nghost, const HydroParams& hydroparams) {
         Array ul = get_empty_copy(upad);
         Array ur = get_empty_copy(upad);
@@ -129,12 +146,7 @@ namespace{
                 const std::size_t j0 = xnormal ? j1 : j1 - 1;
                 Primitives lower = primitives_at(wr, i0, j0);
                 Primitives upper = primitives_at(wl, i1, j1);
-                if (!xnormal) {
-                    std::swap(lower.v1, lower.v2);
-                    std::swap(upper.v1, upper.v2);
-                }
-                Conservatives flux_node = riemann_solver(lower, upper, hydroparams);
-                if (!xnormal) {std::swap(flux_node.m1, flux_node.m2);}
+                const Conservatives flux_node = normal_riemann_solver(lower, upper, hydroparams, normal);
                 set_conservatives(fnodal, flux_node, i, j);
             }
         }
@@ -289,7 +301,7 @@ namespace {
                 const std::size_t ii = i + nghost, jj = j + nghost;
                 Primitives lower = face_state(sx, ii - 1, jj, 0.5);
                 Primitives upper = face_state(sx, ii, jj, -0.5);
-                set_conservatives(f, riemann_solver(lower, upper, hydroparams), i, j);
+                set_conservatives(f, normal_riemann_solver(lower, upper, hydroparams, Direction::x), i, j);
             }
         }
         for (std::size_t i = 0; i < g.get_nx(); ++i) {
@@ -297,11 +309,7 @@ namespace {
                 const std::size_t ii = i + nghost, jj = j + nghost;
                 Primitives lower = face_state(sy, ii, jj - 1, 0.5);
                 Primitives upper = face_state(sy, ii, jj, -0.5);
-                std::swap(lower.v1, lower.v2);
-                std::swap(upper.v1, upper.v2);
-                Conservatives flux = riemann_solver(lower, upper, hydroparams);
-                std::swap(flux.m1, flux.m2);
-                set_conservatives(g, flux, i, j);
+                set_conservatives(g, normal_riemann_solver(lower, upper, hydroparams, Direction::y), i, j);
             }
         }
     }
