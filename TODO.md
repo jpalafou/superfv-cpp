@@ -7,4 +7,5 @@
 - [ ] Design an easy way for users to supply problem-specific ICs and BCs. Leave the API open. Keep generic periodic and outflow boundaries selectable in the solver config. Account for conservative cell averaging of prescribed profiles, RK stage time, and mixed boundaries on a single side.
 - [ ] Complete the 2D and 3D polynomial and MUSCL fluxes and the corresponding cell-average initialization. Finish 3D boundary fills and smooth-extrema detection. For 3D numerical admissibility detection with corners disabled, use only face neighbors.
 - [ ] Validate with classic problems using conservative snapshots. Run the 1D periodic sine wave for one period, add the Sod shock tube with outflow boundaries, and use double Mach reflection to exercise a moving prescribed shock and a partially reflecting wall in 2D.
-- [ ] add transverse quadrature stencils from original superfv
+- [x] add transverse quadrature stencils from original superfv
+- [ ] size_t should be std::size_t for some reason in hydro_rhs.cpp and elsewhere

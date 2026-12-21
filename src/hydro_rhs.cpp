@@ -83,6 +83,111 @@ namespace{
             f(cons::E, i) = numflux.E;
         }
     }
+
+    void update_2d_polynomial_face_fluxes(
+        const Array& upad,
+        Array& flux,
+        Direction normal,
+        size_t p,
+        size_t nghost,
+        Real gamma
+    ) {
+        const Stencil& left = conservative_interpolation::get(Position::left, p);
+        const Stencil& right = conservative_interpolation::get(Position::right, p);
+        const Stencil& center = conservative_interpolation::get(Position::center, p);
+        const Stencil& integral = transverse_integration::get(p);
+        if (nghost < std::max(left.left_reach() + 1, center.left_reach() + integral.left_reach())) {
+            throw std::invalid_argument("insufficient ghost depth for 2D polynomial fluxes");
+        }
+        const bool xnormal = normal == Direction::x;
+        const size_t normal_axis = xnormal ? 1 : 2;
+        const size_t  trans_axis = xnormal ? 2 : 1;
+
+        Array        wl = get_empty_copy(upad);
+        Array        wr = get_empty_copy(upad);
+        Array umidplane = get_empty_copy(upad);
+        Array    fnodal = get_empty_copy(upad);
+
+        // interpolate midplane
+        const size_t  xc_reach = xnormal ? 0 : center.left_reach();
+        const size_t  yc_reach = xnormal ? center.left_reach() : 0;
+        for (size_t i = xc_reach; i < upad.get_nx() - xc_reach; i++) {
+            for (size_t j = yc_reach; j < upad.get_ny() - yc_reach; j++) {
+                Array interp(upad.get_nvars(), 1, 1);
+                stencil_sweep_2d(upad, interp, center, trans_axis, i, j);
+                for (size_t v = 0; v < upad.get_nvars(); v++) {
+                    umidplane(v, i, j) = interp(v, 0, 0);
+                }
+            }
+        }
+
+        // interpolate left and right face nodes, converting to primitives
+        const size_t xlr_reach = xnormal ? left.left_reach() : xc_reach;
+        const size_t ylr_reach = xnormal ? yc_reach : left.left_reach();
+        for (size_t i = xlr_reach; i < umidplane.get_nx()  - xlr_reach; i++) {
+            for (size_t j = ylr_reach; j < umidplane.get_ny() - ylr_reach; j++) {
+                Array u0(umidplane.get_nvars(), 1, 1), u1(umidplane.get_nvars(), 1, 1);
+                stencil_sweep_2d(umidplane, u0, left, normal_axis, i, j);
+                stencil_sweep_2d(umidplane, u1, right, normal_axis, i, j);
+
+                Primitives w0 = cons_to_prim(
+                    {u0(cons::rho), u0(cons::mx), u0(cons::my), u0(cons::mz), u0(cons::E)},
+                    gamma
+                );
+                Primitives w1 = cons_to_prim(
+                    {u1(cons::rho), u1(cons::mx), u1(cons::my), u1(cons::mz), u1(cons::E)},
+                    gamma
+                );
+
+                wl(prim::rho, i, j) = w0.rho;
+                wl( prim::vx, i, j) = w0.v1;
+                wl( prim::vy, i, j) = w0.v2;
+                wl( prim::vz, i, j) = w0.v3;
+                wl(  prim::P, i, j) = w0.P;
+                wr(prim::rho, i, j) = w1.rho;
+                wr( prim::vx, i, j) = w1.v1;
+                wr( prim::vy, i, j) = w1.v2;
+                wr( prim::vz, i, j) = w1.v3;
+                wr(  prim::P, i, j) = w1.P;
+            }
+        }
+
+        // compute nodal fluxes
+        const size_t istopf = xnormal ? flux.get_nx() : wl.get_nx() - xc_reach;
+        const size_t jstopf = xnormal ? wl.get_ny() - yc_reach : flux.get_ny();
+        for (size_t i = xc_reach; i < istopf; i++) {
+            for (size_t j = yc_reach; j < jstopf; j++) {
+                const size_t i1 = xnormal ? i + nghost : i;
+                const size_t j1 = xnormal ? j : j + nghost;
+                const size_t i0 = xnormal ? i1 - 1 : i1;
+                const size_t j0 = xnormal ? j1 : j1 - 1;
+                Primitives lower{
+                    wr(prim::rho, i0, j0), 
+                    wr(prim::vx, i0, j0), wr(prim::vy, i0, j0), wr(prim::vz, i0, j0), 
+                    wr(prim::P, i0, j0)
+                };
+                Primitives upper{
+                    wl(prim::rho, i1, j1), 
+                    wl(prim::vx, i1, j1), wl(prim::vy, i1, j1), wl(prim::vz, i1, j1), 
+                    wl(prim::P, i1, j1)
+                };
+                if (!xnormal) {
+                    std::swap(lower.v1, lower.v2);
+                    std::swap(upper.v1, upper.v2);
+                }
+                Conservatives flux_node = llf(lower, upper, gamma);
+                if (!xnormal) {std::swap(flux_node.m1, flux_node.m2);}
+                fnodal(cons::rho, i, j) = flux_node.rho;
+                fnodal(cons::mx, i, j) = flux_node.m1;
+                fnodal(cons::my, i, j) = flux_node.m2;
+                fnodal(cons::mz, i, j) = flux_node.m3;
+                fnodal(cons::E, i, j) = flux_node.E;
+            }
+        }
+
+        // integrate nodal fluxes
+        stencil_sweep_2d(fnodal, flux, integral, trans_axis, xnormal ? 0 : nghost, xnormal ? nghost : 0);
+    }
 }
 
 void update_polynomial_fluxes(
@@ -102,7 +207,8 @@ void update_polynomial_fluxes(
             update_1d_polynomial_fluxes(upad, f, scheme.p, bc.nghost, hydroparams.gamma);
             break;
         case 2:
-            throw std::invalid_argument("2D fluxes not yet implemented.");
+            update_2d_polynomial_face_fluxes(upad, f, Direction::x, scheme.p, bc.nghost, hydroparams.gamma);
+            update_2d_polynomial_face_fluxes(upad, g, Direction::y, scheme.p, bc.nghost, hydroparams.gamma);
             break;
         case 3:
             throw std::invalid_argument("3D fluxes not yet implemented.");
@@ -189,6 +295,86 @@ namespace {
             f(cons::E, i) = numflux.E;
         }
     }
+
+    Primitives hancock_predictor_2d(const Array& w, const Array& sx, const Array& sy,
+                                   size_t i, size_t j, Real gamma, Real hx, Real hy) {
+        const Real rho = w(prim::rho, i, j), P = w(prim::P, i, j);
+        const Real vx = w(prim::vx, i, j), vy = w(prim::vy, i, j);
+        const Real div = sx(prim::vx, i, j) / hx + sy(prim::vy, i, j) / hy;
+        const auto advection = [&](size_t v) {
+            return vx * sx(v, i, j) / hx + vy * sy(v, i, j) / hy;
+        };
+        return {
+            -advection(prim::rho) - rho * div,
+            -advection(prim::vx) - sx(prim::P, i, j) / (rho * hx),
+            -advection(prim::vy) - sy(prim::P, i, j) / (rho * hy),
+            -advection(prim::vz),
+            -advection(prim::P) - gamma * P * div
+        };
+    }
+
+    void update_2d_MUSCL_fluxes(const Array& upad, Array& f, Array& g, SlopeLimiter limiter,
+                                size_t nghost, Real gamma, Real hx, Real hy, Real dt) {
+        if (nghost < 2) {throw std::invalid_argument("2D MUSCL fluxes need two ghost layers");}
+        Array w = get_empty_copy(upad);
+        cons_to_prim_array(upad, w, gamma);
+        Array sx = get_empty_copy(w), sy = get_empty_copy(w);
+        // Both cells sharing a boundary face need slopes, including the exterior cell.
+        for (size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
+            for (size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
+                for (size_t v = 0; v < w.get_nvars(); ++v) {
+                    sx(v, i, j) = compute_1d_MUSCL_slope(w(v, i - 1, j), w(v, i, j), w(v, i + 1, j), limiter);
+                    sy(v, i, j) = compute_1d_MUSCL_slope(w(v, i, j - 1), w(v, i, j), w(v, i, j + 1), limiter);
+                }
+            }
+        }
+        if (dt > 0) {
+            const Real half_dt = dt / Real{2};
+            for (size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
+                for (size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
+                    const Primitives dwdt = hancock_predictor_2d(w, sx, sy, i, j, gamma, hx, hy);
+                    w(prim::rho, i, j) += half_dt * dwdt.rho;
+                    w(prim::vx,  i, j) += half_dt * dwdt.v1;
+                    w(prim::vy,  i, j) += half_dt * dwdt.v2;
+                    w(prim::vz,  i, j) += half_dt * dwdt.v3;
+                    w(prim::P,   i, j) += half_dt * dwdt.P;
+                }
+            }
+        }
+
+        const auto face_state = [&w](const Array& slope, size_t i, size_t j, Real offset) {
+            const auto value = [&](size_t v) {return w(v, i, j) + offset * slope(v, i, j);};
+            return Primitives{value(prim::rho), value(prim::vx), value(prim::vy), value(prim::vz), value(prim::P)};
+        };
+        for (size_t i = 0; i < f.get_nx(); ++i) {
+            for (size_t j = 0; j < f.get_ny(); ++j) {
+                const size_t ii = i + nghost, jj = j + nghost;
+                Primitives lower = face_state(sx, ii - 1, jj, 0.5);
+                Primitives upper = face_state(sx, ii, jj, -0.5);
+                const Conservatives flux = llf(lower, upper, gamma);
+                f(cons::rho, i, j) = flux.rho;
+                f(cons::mx, i, j) = flux.m1;
+                f(cons::my, i, j) = flux.m2;
+                f(cons::mz, i, j) = flux.m3;
+                f(cons::E, i, j) = flux.E;
+            }
+        }
+        for (size_t i = 0; i < g.get_nx(); ++i) {
+            for (size_t j = 0; j < g.get_ny(); ++j) {
+                const size_t ii = i + nghost, jj = j + nghost;
+                Primitives lower = face_state(sy, ii, jj - 1, 0.5);
+                Primitives upper = face_state(sy, ii, jj, -0.5);
+                std::swap(lower.v1, lower.v2);
+                std::swap(upper.v1, upper.v2);
+                const Conservatives flux = llf(lower, upper, gamma);
+                g(cons::rho, i, j) = flux.rho;
+                g(cons::mx, i, j) = flux.m2;
+                g(cons::my, i, j) = flux.m1;
+                g(cons::mz, i, j) = flux.m3;
+                g(cons::E, i, j) = flux.E;
+            }
+        }
+    }
 }
 
 void update_MUSCL_fluxes(
@@ -210,7 +396,8 @@ void update_MUSCL_fluxes(
             update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bc.nghost, hydroparams.gamma, meshparams.hx(), dt);
             break;
         case 2:
-            throw std::invalid_argument("2D fluxes not yet implemented.");
+            update_2d_MUSCL_fluxes(upad, f, g, scheme.MUSCL_limiter, bc.nghost, hydroparams.gamma,
+                                  meshparams.hx(), meshparams.hy(), dt);
             break;
         case 3:
             throw std::invalid_argument("3D fluxes not yet implemented.");

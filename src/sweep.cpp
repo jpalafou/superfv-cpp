@@ -27,8 +27,8 @@ void stencil_sweep_2d(
     Array& u_out,
     const Stencil& stencil,
     size_t axis,
-    size_t istart = 0,
-    size_t jstart = 0
+    size_t istart,
+    size_t jstart
 ) {
     if (axis != 1 && axis != 2) {throw std::invalid_argument("axis must be 1 or 2.");}
     const size_t istop = istart + u_out.get_nx();
@@ -55,9 +55,9 @@ void stencil_sweep_3d(
     Array& u_out,
     const Stencil& stencil,
     size_t axis,
-    size_t istart = 0,
-    size_t jstart = 0,
-    size_t kstart = 0
+    size_t istart,
+    size_t jstart,
+    size_t kstart
 ) {
     if (axis < 1 || axis > 3) {throw std::invalid_argument("axis must be 1, 2 or 3.");}
     const size_t istop = istart + u_out.get_nx();

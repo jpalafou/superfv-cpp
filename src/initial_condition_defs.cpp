@@ -20,6 +20,11 @@ Primitives square_1d(const xyzCoord& x) {
     return {rho, 1, 0, 0, 1};
 }
 
+Primitives square_2d(const xyzCoord& x) {
+    const bool inside = x.x > 0.25 && x.x < 0.75 && x.y > 0.25 && x.y < 0.75;
+    return {inside ? Real{2} : Real{1}, 2, 1, 0, 1};
+}
+
 Primitives sod_shock_tube_1d(const xyzCoord& x) {
     if (x.x < 0.5) {return {1, 0, 0, 0, 1};}
     return {0.125, 0, 0, 0, 0.1};
@@ -28,6 +33,7 @@ Primitives sod_shock_tube_1d(const xyzCoord& x) {
 InitialCondition get_initial_condition(std::string_view name) {
     if (name == "sinus") {return sinus_1d;}
     if (name == "square") {return square_1d;}
+    if (name == "square_2d") {return square_2d;}
     if (name == "sod") {return sod_shock_tube_1d;}
     throw std::invalid_argument("unknown initial condition: " + std::string(name));
 }
