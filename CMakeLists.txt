@@ -5,7 +5,7 @@
 #   clean:              cmake --build build --target clean
 #
 #   fresh build:        cmake --fresh -S . -B build && cmake --build build
-#   optimized build:    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON && cmake --build build -j
+#   optimized build:    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG" -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON && cmake --build build -j
 
 cmake_minimum_required(VERSION 4.3)
 project(SuperFV LANGUAGES CXX)
