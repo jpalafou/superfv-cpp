@@ -219,18 +219,22 @@ void update_polynomial_fluxes(
 }
 
 namespace {
-    // Primitive time slopes from the limited changes across one cell.
-    Primitives hancock_predictor_1d(const Array& w, const Array& wslope, std::size_t i, Real gamma, Real h) {
-        const Real rho = w(prim::rho, i);
-        const Real vx = w(prim::vx, i);
-        const Real dvx = wslope(prim::vx, i);
-        const Real dP = wslope(prim::P, i);
+    Primitives primitives_at(const Array& w, std::size_t i, std::size_t j = 0) {
         return {
-            -(vx * wslope(prim::rho, i) + rho * dvx) / h,
-            -(vx * dvx + dP / rho) / h,
-            -vx * wslope(prim::vy, i) / h,
-            -vx * wslope(prim::vz, i) / h,
-            -(vx * dP + gamma * w(prim::P, i) * dvx) / h
+            w(prim::rho, i, j),
+            w(prim::vx, i, j), w(prim::vy, i, j), w(prim::vz, i, j),
+            w(prim::P, i, j)
+        };
+    }
+
+    // Primitive time slopes from the limited changes across one cell.
+    Primitives hancock_predictor_1d(const Primitives& w, const Primitives& dw, Real gamma, Real h) {
+        return {
+            -(w.v1 * dw.rho + w.rho * dw.v1) / h,
+            -(w.v1 * dw.v1 + dw.P / w.rho) / h,
+            -w.v1 * dw.v2 / h,
+            -w.v1 * dw.v3 / h,
+            -(w.v1 * dw.P + gamma * w.P * dw.v1) / h
         };
     }
 
@@ -252,7 +256,9 @@ namespace {
         if (dt > 0) {
             const Real half_dt = dt / Real{2};
             for (std::size_t i = reach; i < wpad.get_nx() - reach; i++) {
-                Primitives dwdt = hancock_predictor_1d(wpad, wslope, i, gamma, h);
+                const Primitives dwdt = hancock_predictor_1d(
+                    primitives_at(wpad, i), primitives_at(wslope, i), gamma, h
+                );
                 wpad(prim::rho, i) += half_dt * dwdt.rho;
                 wpad(prim::vx,  i) += half_dt * dwdt.v1;
                 wpad(prim::vy,  i) += half_dt * dwdt.v2;
@@ -274,18 +280,9 @@ namespace {
         // 0   1   2   3   4   5
 
         for (std::size_t i = 0; i < f.get_nx(); i++) {
-            std::size_t iadj = i + nghost - 1;
-            Primitives interp1{
-                wr(prim::rho, iadj),
-                wr(prim::vx, iadj), wr(prim::vy, iadj), wr(prim::vz, iadj),
-                wr(prim::P, iadj)
-            };
-            iadj++;
-            Primitives interp2{
-                wl(prim::rho, iadj),
-                wl(prim::vx, iadj), wl(prim::vy, iadj), wl(prim::vz, iadj),
-                wl(prim::P, iadj)
-            };
+            const std::size_t iadj = i + nghost - 1;
+            Primitives interp1 = primitives_at(wr, iadj);
+            Primitives interp2 = primitives_at(wl, iadj + 1);
             Conservatives numflux = llf(interp1, interp2, gamma);
 
             f(cons::rho, i) = numflux.rho;
@@ -296,20 +293,18 @@ namespace {
         }
     }
 
-    Primitives hancock_predictor_2d(const Array& w, const Array& sx, const Array& sy,
-                                   std::size_t i, std::size_t j, Real gamma, Real hx, Real hy) {
-        const Real rho = w(prim::rho, i, j), P = w(prim::P, i, j);
-        const Real vx = w(prim::vx, i, j), vy = w(prim::vy, i, j);
-        const Real div = sx(prim::vx, i, j) / hx + sy(prim::vy, i, j) / hy;
-        const auto advection = [&](std::size_t v) {
-            return vx * sx(v, i, j) / hx + vy * sy(v, i, j) / hy;
+    Primitives hancock_predictor_2d(const Primitives& w, const Primitives& sx, const Primitives& sy,
+                                   Real gamma, Real hx, Real hy) {
+        const Real div = sx.v1 / hx + sy.v2 / hy;
+        const auto advection = [&](Real dx, Real dy) {
+            return w.v1 * dx / hx + w.v2 * dy / hy;
         };
         return {
-            -advection(prim::rho) - rho * div,
-            -advection(prim::vx) - sx(prim::P, i, j) / (rho * hx),
-            -advection(prim::vy) - sy(prim::P, i, j) / (rho * hy),
-            -advection(prim::vz),
-            -advection(prim::P) - gamma * P * div
+            -advection(sx.rho, sy.rho) - w.rho * div,
+            -advection(sx.v1, sy.v1) - sx.P / (w.rho * hx),
+            -advection(sx.v2, sy.v2) - sy.P / (w.rho * hy),
+            -advection(sx.v3, sy.v3),
+            -advection(sx.P, sy.P) - gamma * w.P * div
         };
     }
 
@@ -332,7 +327,9 @@ namespace {
             const Real half_dt = dt / Real{2};
             for (std::size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
                 for (std::size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
-                    const Primitives dwdt = hancock_predictor_2d(w, sx, sy, i, j, gamma, hx, hy);
+                    const Primitives dwdt = hancock_predictor_2d(
+                        primitives_at(w, i, j), primitives_at(sx, i, j), primitives_at(sy, i, j), gamma, hx, hy
+                    );
                     w(prim::rho, i, j) += half_dt * dwdt.rho;
                     w(prim::vx,  i, j) += half_dt * dwdt.v1;
                     w(prim::vy,  i, j) += half_dt * dwdt.v2;
