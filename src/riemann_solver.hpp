@@ -1,6 +1,5 @@
 #pragma once
 
-#include "common.hpp"
 #include "hydro.hpp"
 
-Conservatives llf(Primitives& wl, Primitives& wr, Real gamma);
+Conservatives riemann_solver(const Primitives& wl, const Primitives& wr, const HydroParams& hydroparams);

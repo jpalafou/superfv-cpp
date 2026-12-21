@@ -8,7 +8,12 @@
 namespace prim {inline constexpr std::size_t rho = 0, vx = 1, vy = 2, vz = 3, P = 4;}
 namespace cons {inline constexpr std::size_t rho = 0, mx = 1, my = 2, mz = 3, E = 4;}
 
-struct HydroParams{const Real gamma, cfl, rho_min, P_min;};
+enum class RiemannSolver {LLF, HLLC};
+
+struct HydroParams {
+    const Real gamma, cfl, rho_min, P_min;
+    const RiemannSolver riemann_solver = RiemannSolver::LLF;
+};
 
 struct    Primitives {Real rho, v1, v2, v3, P;};
 struct Conservatives {Real rho, m1, m2, m3, E;};

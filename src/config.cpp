@@ -46,6 +46,7 @@ namespace {
         Real                P_min = 1e-12;
         bool                PAD = true;
         Real                rho_min = 1e-12;
+        std::string         riemann_solver = "HLLC";
         bool                SED = true;
         Real                tolerance = 1e-5;
         std::string         x_lower = "periodic";
@@ -86,11 +87,18 @@ namespace {
             else {throw std::invalid_argument("unknown MUSCL limiter: " + value);}
         };
 
+        const auto parse_riemann_solver = [](const std::string& value) -> RiemannSolver {
+            if      (value == "LLF" || value == "llf") {return RiemannSolver::LLF;}
+            else if (value == "HLLC" || value == "hllc") {return RiemannSolver::HLLC;}
+            else {throw std::invalid_argument("unknown Riemann solver: " + value);}
+        };
+
         const HydroParams hydro{
             .gamma = config.gamma,
             .cfl = config.cfl,
             .rho_min = config.rho_min,
-            .P_min = config.P_min
+            .P_min = config.P_min,
+            .riemann_solver = parse_riemann_solver(config.riemann_solver)
         };
         const UniformMeshParams mesh{
             .xlim0 = config.xlim0,
@@ -191,6 +199,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "P_min") {input >> config.P_min;}
         else if (key == "PAD") {input >> std::boolalpha >> config.PAD;}
         else if (key == "rho_min") {input >> config.rho_min;}
+        else if (key == "riemann_solver") {input >> config.riemann_solver;}
         else if (key == "SED") {input >> std::boolalpha >> config.SED;}
         else if (key == "ic") {input >> config.ic;}
         else if (key == "tolerance") {input >> config.tolerance;}

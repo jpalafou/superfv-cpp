@@ -36,7 +36,7 @@ namespace {
 }
 
 namespace{
-    void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, std::size_t nghost, Real gamma) {
+    void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, std::size_t nghost, const HydroParams& hydroparams) {
         Array ul = get_empty_copy(upad);
         Array ur = get_empty_copy(upad);
         Stencil  left = conservative_interpolation::get(Position::left,  p);
@@ -72,9 +72,9 @@ namespace{
                 ul(cons::mx, iadj), ul(cons::my, iadj), ul(cons::mz, iadj),
                 ul(cons::E, iadj)
             };
-            Primitives wl = cons_to_prim(interp1, gamma);
-            Primitives wr = cons_to_prim(interp2, gamma);
-            Conservatives numflux = llf(wl, wr, gamma);
+            Primitives wl = cons_to_prim(interp1, hydroparams.gamma);
+            Primitives wr = cons_to_prim(interp2, hydroparams.gamma);
+            Conservatives numflux = riemann_solver(wl, wr, hydroparams);
 
             f(cons::rho, i) = numflux.rho;
             f(cons::mx, i) = numflux.m1;
@@ -90,7 +90,7 @@ namespace{
         Direction normal,
         std::size_t p,
         std::size_t nghost,
-        Real gamma
+        const HydroParams& hydroparams
     ) {
         const Stencil& left = conservative_interpolation::get(Position::left, p);
         const Stencil& right = conservative_interpolation::get(Position::right, p);
@@ -132,11 +132,11 @@ namespace{
 
                 Primitives w0 = cons_to_prim(
                     {u0(cons::rho), u0(cons::mx), u0(cons::my), u0(cons::mz), u0(cons::E)},
-                    gamma
+                    hydroparams.gamma
                 );
                 Primitives w1 = cons_to_prim(
                     {u1(cons::rho), u1(cons::mx), u1(cons::my), u1(cons::mz), u1(cons::E)},
-                    gamma
+                    hydroparams.gamma
                 );
 
                 wl(prim::rho, i, j) = w0.rho;
@@ -175,7 +175,7 @@ namespace{
                     std::swap(lower.v1, lower.v2);
                     std::swap(upper.v1, upper.v2);
                 }
-                Conservatives flux_node = llf(lower, upper, gamma);
+                Conservatives flux_node = riemann_solver(lower, upper, hydroparams);
                 if (!xnormal) {std::swap(flux_node.m1, flux_node.m2);}
                 fnodal(cons::rho, i, j) = flux_node.rho;
                 fnodal(cons::mx, i, j) = flux_node.m1;
@@ -204,11 +204,11 @@ void update_polynomial_fluxes(
     Array upad = get_bc_padded_u(u, bc, meshparams, scheme.p, hydroparams, t);
     switch (meshparams.ndim()) {
         case 1:
-            update_1d_polynomial_fluxes(upad, f, scheme.p, bc.nghost, hydroparams.gamma);
+            update_1d_polynomial_fluxes(upad, f, scheme.p, bc.nghost, hydroparams);
             break;
         case 2:
-            update_2d_polynomial_face_fluxes(upad, f, Direction::x, scheme.p, bc.nghost, hydroparams.gamma);
-            update_2d_polynomial_face_fluxes(upad, g, Direction::y, scheme.p, bc.nghost, hydroparams.gamma);
+            update_2d_polynomial_face_fluxes(upad, f, Direction::x, scheme.p, bc.nghost, hydroparams);
+            update_2d_polynomial_face_fluxes(upad, g, Direction::y, scheme.p, bc.nghost, hydroparams);
             break;
         case 3:
             throw std::invalid_argument("3D fluxes not yet implemented.");
@@ -238,9 +238,10 @@ namespace {
         };
     }
 
-    void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost, Real gamma, Real h, Real dt) {
+    void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost,
+                                const HydroParams& hydroparams, Real h, Real dt) {
         Array wpad = get_empty_copy(upad);
-        cons_to_prim_array(upad, wpad, gamma);
+        cons_to_prim_array(upad, wpad, hydroparams.gamma);
         Array wslope = get_empty_copy(wpad);
         Array     wl = get_empty_copy(wpad);
         Array     wr = get_empty_copy(wpad);
@@ -257,7 +258,7 @@ namespace {
             const Real half_dt = dt / Real{2};
             for (std::size_t i = reach; i < wpad.get_nx() - reach; i++) {
                 const Primitives dwdt = hancock_predictor_1d(
-                    primitives_at(wpad, i), primitives_at(wslope, i), gamma, h
+                    primitives_at(wpad, i), primitives_at(wslope, i), hydroparams.gamma, h
                 );
                 wpad(prim::rho, i) += half_dt * dwdt.rho;
                 wpad(prim::vx,  i) += half_dt * dwdt.v1;
@@ -283,7 +284,7 @@ namespace {
             const std::size_t iadj = i + nghost - 1;
             Primitives interp1 = primitives_at(wr, iadj);
             Primitives interp2 = primitives_at(wl, iadj + 1);
-            Conservatives numflux = llf(interp1, interp2, gamma);
+            Conservatives numflux = riemann_solver(interp1, interp2, hydroparams);
 
             f(cons::rho, i) = numflux.rho;
             f(cons::mx, i) = numflux.m1;
@@ -309,10 +310,10 @@ namespace {
     }
 
     void update_2d_MUSCL_fluxes(const Array& upad, Array& f, Array& g, SlopeLimiter limiter,
-                                std::size_t nghost, Real gamma, Real hx, Real hy, Real dt) {
+                                std::size_t nghost, const HydroParams& hydroparams, Real hx, Real hy, Real dt) {
         if (nghost < 2) {throw std::invalid_argument("2D MUSCL fluxes need two ghost layers");}
         Array w = get_empty_copy(upad);
-        cons_to_prim_array(upad, w, gamma);
+        cons_to_prim_array(upad, w, hydroparams.gamma);
         Array sx = get_empty_copy(w), sy = get_empty_copy(w);
         // Both cells sharing a boundary face need slopes, including the exterior cell.
         for (std::size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
@@ -328,7 +329,7 @@ namespace {
             for (std::size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
                 for (std::size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
                     const Primitives dwdt = hancock_predictor_2d(
-                        primitives_at(w, i, j), primitives_at(sx, i, j), primitives_at(sy, i, j), gamma, hx, hy
+                        primitives_at(w, i, j), primitives_at(sx, i, j), primitives_at(sy, i, j), hydroparams.gamma, hx, hy
                     );
                     w(prim::rho, i, j) += half_dt * dwdt.rho;
                     w(prim::vx,  i, j) += half_dt * dwdt.v1;
@@ -348,7 +349,7 @@ namespace {
                 const std::size_t ii = i + nghost, jj = j + nghost;
                 Primitives lower = face_state(sx, ii - 1, jj, 0.5);
                 Primitives upper = face_state(sx, ii, jj, -0.5);
-                const Conservatives flux = llf(lower, upper, gamma);
+                const Conservatives flux = riemann_solver(lower, upper, hydroparams);
                 f(cons::rho, i, j) = flux.rho;
                 f(cons::mx, i, j) = flux.m1;
                 f(cons::my, i, j) = flux.m2;
@@ -363,7 +364,7 @@ namespace {
                 Primitives upper = face_state(sy, ii, jj, -0.5);
                 std::swap(lower.v1, lower.v2);
                 std::swap(upper.v1, upper.v2);
-                const Conservatives flux = llf(lower, upper, gamma);
+                const Conservatives flux = riemann_solver(lower, upper, hydroparams);
                 g(cons::rho, i, j) = flux.rho;
                 g(cons::mx, i, j) = flux.m2;
                 g(cons::my, i, j) = flux.m1;
@@ -390,10 +391,10 @@ void update_MUSCL_fluxes(
     Array upad = get_bc_padded_u(u, bc, meshparams, scheme.p, hydroparams, t);
     switch (meshparams.ndim()) {
         case 1:
-            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bc.nghost, hydroparams.gamma, meshparams.hx(), dt);
+            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bc.nghost, hydroparams, meshparams.hx(), dt);
             break;
         case 2:
-            update_2d_MUSCL_fluxes(upad, f, g, scheme.MUSCL_limiter, bc.nghost, hydroparams.gamma,
+            update_2d_MUSCL_fluxes(upad, f, g, scheme.MUSCL_limiter, bc.nghost, hydroparams,
                                   meshparams.hx(), meshparams.hy(), dt);
             break;
         case 3:
