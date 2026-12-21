@@ -61,13 +61,13 @@ namespace {
         std::size_t reach = left.left_reach();
 
         // interpolate left and right faces
+        Array u0(upad.get_nvars(), 1), u1(upad.get_nvars(), 1);
         for (std::size_t i = reach; i < upad.get_nx() - reach; i++) {
-            Array interp1(upad.get_nvars(), 1), interp2(upad.get_nvars(), 1);
-            stencil_sweep_1d(upad, interp1, left, i);
-            stencil_sweep_1d(upad, interp2, right, i);
+            stencil_sweep_1d(upad, u0, left, i);
+            stencil_sweep_1d(upad, u1, right, i);
             for (std::size_t v = 0; v < upad.get_nvars(); v++) {
-                ul(v, i) = interp1(v, 0);
-                ur(v, i) = interp2(v, 0);
+                ul(v, i) = u0(v, 0);
+                ur(v, i) = u1(v, 0);
             }
         }
 
@@ -111,12 +111,12 @@ namespace {
         // interpolate midplane
         const std::size_t  xc_reach = xnormal ? 0 : center.left_reach();
         const std::size_t  yc_reach = xnormal ? center.left_reach() : 0;
+        Array um(upad.get_nvars(), 1, 1);
         for (std::size_t i = xc_reach; i < upad.get_nx() - xc_reach; i++) {
             for (std::size_t j = yc_reach; j < upad.get_ny() - yc_reach; j++) {
-                Array interp(upad.get_nvars(), 1, 1);
-                stencil_sweep_2d(upad, interp, center, trans_axis, i, j);
+                stencil_sweep_2d(upad, um, center, trans_axis, i, j);
                 for (std::size_t v = 0; v < upad.get_nvars(); v++) {
-                    umidplane(v, i, j) = interp(v, 0, 0);
+                    umidplane(v, i, j) = um(v, 0, 0);
                 }
             }
         }
@@ -124,9 +124,9 @@ namespace {
         // interpolate left and right face nodes, converting to primitives
         const std::size_t xlr_reach = xnormal ? left.left_reach() : xc_reach;
         const std::size_t ylr_reach = xnormal ? yc_reach : left.left_reach();
+        Array u0(umidplane.get_nvars(), 1, 1), u1(umidplane.get_nvars(), 1, 1);
         for (std::size_t i = xlr_reach; i < umidplane.get_nx()  - xlr_reach; i++) {
             for (std::size_t j = ylr_reach; j < umidplane.get_ny() - ylr_reach; j++) {
-                Array u0(umidplane.get_nvars(), 1, 1), u1(umidplane.get_nvars(), 1, 1);
                 stencil_sweep_2d(umidplane, u0, left, normal_axis, i, j);
                 stencil_sweep_2d(umidplane, u1, right, normal_axis, i, j);
 
