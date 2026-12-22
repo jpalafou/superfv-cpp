@@ -12,6 +12,7 @@
 #include "io.hpp"
 #include "mesh.hpp"
 #include "ode.hpp"
+#include "schemes.hpp"
 
 namespace {
     void call_printer_when_appropriate(
@@ -52,7 +53,8 @@ Array superfv(const SolverParams& params) {
     const SlabUniformMeshes slabmeshes = get_slab_uniform_meshes(params.mesh, params.bc.nghost);
     const BoundaryConditions bc = bc_from_params(params.bc, params.mesh, slabmeshes, passive_ics);
     UniformMesh mesh = UniformMesh(params.mesh);
-    Array uold = ic(ic_func, passive_ics, mesh, params.scheme.p, params.hydro);
+    const std::size_t p = get_degree(params.scheme);
+    Array uold = ic(ic_func, passive_ics, mesh, p, params.hydro);
     Array f(uold.get_nvars(), uold.get_nx() + 1, uold.get_ny(), uold.get_nz());
     Array g, h;
     if (ndim >= 2) {

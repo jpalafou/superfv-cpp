@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 
 #include "array.hpp"
 #include "boundary_conditions.hpp"
@@ -291,7 +292,7 @@ void update_polynomial_fluxes(
     Array& f, 
     Array& g, 
     Array& h, 
-    const MOOD_Scheme& scheme,
+    const PolyScheme& scheme,
     const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
@@ -630,25 +631,24 @@ void update_MUSCL_fluxes(
     Array& f, 
     Array& g, 
     Array& h, 
-    const MOOD_Scheme& scheme,
+    const MUSCL_Scheme& scheme,
     const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
     Real t,
     Real dt
 ) {
-    if (!scheme.is_MUSCL()) {throw std::invalid_argument("got non-MUSCL scheme in update_MUSCL_fluxes.");}
     Array upad = get_bc_padded_u(u, bc, meshparams, scheme.p, hydroparams, t);
     switch (meshparams.ndim()) {
         case 1:
-            update_1d_MUSCL_fluxes(upad, f, scheme.MUSCL_limiter, bc.nghost, hydroparams, meshparams.hx(), dt);
+            update_1d_MUSCL_fluxes(upad, f, scheme.limiter, bc.nghost, hydroparams, meshparams.hx(), dt);
             break;
         case 2:
-            update_2d_MUSCL_fluxes(upad, f, g, scheme.MUSCL_limiter, bc.nghost, hydroparams,
+            update_2d_MUSCL_fluxes(upad, f, g, scheme.limiter, bc.nghost, hydroparams,
                                   meshparams.hx(), meshparams.hy(), dt);
             break;
         case 3:
-            update_3d_MUSCL_fluxes(upad, f, g, h, scheme.MUSCL_limiter, bc.nghost, hydroparams,
+            update_3d_MUSCL_fluxes(upad, f, g, h, scheme.limiter, bc.nghost, hydroparams,
                                   meshparams.hx(), meshparams.hy(), meshparams.hz(), dt);
             break;
         default:
@@ -661,19 +661,19 @@ void update_fluxes(
     Array& f, 
     Array& g, 
     Array& h, 
-    const MOOD_Scheme& scheme,
+    const BaseScheme& scheme,
     const BoundaryConditions& bc,
     const HydroParams& hydroparams,
     const UniformMeshParams& meshparams,
     Real t,
     Real dt
 ) {
-    if (scheme.p == 1 && (scheme.MUSCL_limiter != SlopeLimiter::none)) {
-        update_MUSCL_fluxes(u, f, g, h, scheme, bc, hydroparams, meshparams, t, dt);
+    if (const PolyScheme* poly = std::get_if<PolyScheme>(&scheme)) {
+        update_polynomial_fluxes(u, f, g, h, *poly, bc, hydroparams, meshparams, t);
     } else {
-        update_polynomial_fluxes(u, f, g, h, scheme, bc, hydroparams, meshparams, t);
+        const MUSCL_Scheme& muscl = std::get<MUSCL_Scheme>(scheme);
+        update_MUSCL_fluxes(u, f, g, h, muscl, bc, hydroparams, meshparams, t, dt);
     }
-    return;
 }
 
 void update_fluxes_and_revise_if_mood(
@@ -687,8 +687,10 @@ void update_fluxes_and_revise_if_mood(
     Real dt
 ) {
     const Real hancock_dt = params.integrator == Integrator::hancock ? dt : 0;
-    update_fluxes(u, f, g, h, params.scheme, bc, params.hydro, params.mesh, t, hancock_dt);
-    if (params.scheme.nrev > 0) {mood_loop(u, f, g, h, params, bc, t, dt);}
+    const BaseScheme base = get_base_scheme(params.scheme);
+    update_fluxes(u, f, g, h, base, bc, params.hydro, params.mesh, t, hancock_dt);
+    const MOOD_Scheme* mood = std::get_if<MOOD_Scheme>(&params.scheme);
+    if (mood && mood->nrev > 0) {mood_loop(u, f, g, h, params, bc, t, dt);}
 }
 
 namespace{

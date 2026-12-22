@@ -7,6 +7,7 @@
 #include <set>
 #include <stdexcept>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "array.hpp"
@@ -245,6 +246,7 @@ namespace {
     void update_fallback_fluxes(
         std::vector<NumericalFluxes>& fallback_fluxes,
         const intArray& cascade_array,
+        const MOOD_Scheme& scheme,
         const Array& uold,
         const SolverParams& params,
         const BoundaryConditions& bc,
@@ -264,10 +266,7 @@ namespace {
         int max_computed_level = fallback_fluxes.size() - 1;
 
         if (max_required_level == max_computed_level + 1) {
-            MOOD_Scheme fallback_scheme(
-                params.scheme.fallback_schemes[max_required_level].p,
-                params.scheme.fallback_schemes[max_required_level].MUSCL_limiter
-            );
+            const BaseScheme& fallback_scheme = scheme.fallback_schemes[max_required_level];
             Array f(uold.get_nvars(), params.mesh.nx + 1, params.mesh.ny, params.mesh.nz);
             Array g, h;
             if (ndim >= 2) {
@@ -288,11 +287,11 @@ namespace {
 
 std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew, const SolverParams& params, const BoundaryConditions& bc, Real t, Real dt) {
     const std::size_t ndim = params.mesh.ndim();
-    const MOOD_Scheme& scheme = params.scheme;
+    const MOOD_Scheme& scheme = std::get<MOOD_Scheme>(params.scheme);
     Array uold_pad = get_padded_u(uold, bc.nghost, ndim);
     Array unew_pad = get_padded_u(unew, bc.nghost, ndim);
-    apply_bc(uold, uold_pad, bc, params.mesh, scheme.p, params.hydro, t);
-    apply_bc(unew, unew_pad, bc, params.mesh, scheme.p, params.hydro, t + dt);
+    apply_bc(uold, uold_pad, bc, params.mesh, scheme.primary.p, params.hydro, t);
+    apply_bc(unew, unew_pad, bc, params.mesh, scheme.primary.p, params.hydro, t + dt);
     Array wold_pad = get_empty_copy(uold_pad);
     Array wnew_pad = get_empty_copy(unew_pad);
     cons_to_prim_array(uold_pad, wold_pad, params.hydro.gamma);
@@ -319,7 +318,7 @@ std::set<std::size_t> detect_troubled_cells(const Array& uold, const Array& unew
                                 wold_pad,
                                 wnew_pad,
                                 {v, i, j, k},
-                                params.scheme.tol,
+                                scheme.tol,
                                 scheme.include_corners,
                                 ndim
                         );
@@ -414,12 +413,13 @@ void revise_fluxes(
 }
 
 void mood_loop(const Array& uold, Array& f, Array& g, Array& h, const SolverParams& params, const BoundaryConditions& bc, Real t, Real dt) {
+    const MOOD_Scheme& scheme = std::get<MOOD_Scheme>(params.scheme);
     Array unew = get_empty_copy(uold);
     intArray cascade_array(1, uold.get_nx(), uold.get_ny(), uold.get_nz());
     cascade_array.fill(-1);
     std::vector<NumericalFluxes> fallback_fluxes;
 
-    for (std::size_t i = 0; i < params.scheme.nrev; i++) {
+    for (std::size_t i = 0; i < scheme.nrev; i++) {
         update_candidate_solution(uold, unew, f, g, h, dt, params.mesh);
         std::set<std::size_t> troubled_cells = detect_troubled_cells(uold, unew, params, bc, t, dt);
 
@@ -429,12 +429,12 @@ void mood_loop(const Array& uold, Array& f, Array& g, Array& h, const SolverPara
             troubled_cells,
             params.mesh,
             params.bc,
-            params.scheme.fallback_schemes.size(),
+            scheme.fallback_schemes.size(),
             degraded_at_least_one_cell
         );
         if (!degraded_at_least_one_cell) {break;}
 
-        update_fallback_fluxes(fallback_fluxes, cascade_array, uold, params, bc, t);
+        update_fallback_fluxes(fallback_fluxes, cascade_array, scheme, uold, params, bc, t);
         revise_fluxes(f, g, h, fallback_fluxes, degraded_interfaces, params.mesh);
     }
     return;

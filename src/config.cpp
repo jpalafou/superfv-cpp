@@ -8,6 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "boundary_conditions.hpp"
@@ -53,6 +54,7 @@ namespace {
         PassivesVector      passives;
         Real                rho_min = 1e-12;
         std::string         riemann_solver = "hllc";
+        std::string         scheme = "fvfb";
         bool                SED = true;
         Real                tolerance = 1e-5;
         std::string         x_lower = "periodic";
@@ -124,25 +126,34 @@ namespace {
             .output_dir=config.output_dir,
             .overwrite=config.overwrite
         };
-        const auto limiter = parse_MUSCL_limiter(config.MUSCL_limiter);
+        const SlopeLimiter limiter = parse_MUSCL_limiter(config.MUSCL_limiter);
         if (limiter == SlopeLimiter::pp2d && mesh.ndim() != 2) {
             throw std::invalid_argument("pp2d requires a 2D mesh.");
         }
-        const bool hancock = integrator == Integrator::hancock;
-        if (hancock && (config.p != 1 || config.nrev != 0)) {
-            throw std::invalid_argument("muscl_hancock requires p=1 and nrev=0.");
+        const FallbackCascade cascade = parse_fallback_cascade(config.fallback_cascade);
+        const auto parse_scheme = [&](const std::string& value) -> PrimaryScheme {
+            if (value == "muscl") {return MUSCL_Scheme{limiter};}
+            if (value != "fv" && value != "fvfb") {throw std::invalid_argument("unknown scheme: " + value);}
+            if (config.p < 0) {throw std::invalid_argument("fv and fvfb require p >= 0.");}
+
+            const PolyScheme poly{static_cast<std::size_t>(config.p)};
+            if (value == "fv") {return poly;}
+
+            return MOOD_Scheme{
+                .primary = poly,
+                .fallback_schemes = make_fallback_schemes(poly.p, cascade, limiter, config.nrev),
+                .nrev = config.nrev,
+                .tol = config.tolerance,
+                .numerical_admissibility_detection = config.NAD,
+                .physical_admissibility_detection = config.PAD,
+                .smooth_extrema_detection = config.SED,
+                .include_corners = config.include_corners
+            };
+        };
+        const PrimaryScheme scheme = parse_scheme(config.scheme);
+        if (integrator == Integrator::hancock && !std::holds_alternative<MUSCL_Scheme>(scheme)) {
+            throw std::invalid_argument("muscl_hancock requires scheme=muscl.");
         }
-        const MOOD_Scheme scheme = hancock ? MOOD_Scheme(1, limiter) : MOOD_Scheme(
-            config.p, 
-            config.nrev, 
-            parse_fallback_cascade(config.fallback_cascade), 
-            limiter,
-            config.tolerance,
-            config.NAD,
-            config.PAD,
-            config.SED,
-            config.include_corners
-        );
         const BC_Params bc{
             .nghost = config.nghost ? static_cast<std::size_t>(*config.nghost) : compute_nghost(scheme, mesh.ndim()),
             .x_lower = config.x_lower,
@@ -214,6 +225,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "passive") {input >> config.passives.emplace_back();}
         else if (key == "rho_min") {input >> config.rho_min;}
         else if (key == "riemann_solver") {input >> config.riemann_solver;}
+        else if (key == "scheme") {input >> config.scheme;}
         else if (key == "SED") {input >> std::boolalpha >> config.SED;}
         else if (key == "ic") {input >> config.ic;}
         else if (key == "tolerance") {input >> config.tolerance;}
@@ -238,7 +250,6 @@ SolverParams read_config(const std::string& path) {
     if (config.integrator.empty()) {throw std::invalid_argument(path + ": missing required key: integrator");}
     if (config.nghost && *config.nghost < 1) {throw std::invalid_argument(path + ": nghost must be positive");}
     if (config.nx == -1) {throw std::invalid_argument(path + ": missing required key: nx");}
-    if (config.p == -1) {throw std::invalid_argument(path + ": missing required key: p");}
     if (config.ic.empty()) {throw std::invalid_argument(path + ": missing required key: ic");}
     if (config.tstop == -1.0) {throw std::invalid_argument(path + ": missing required key: tstop");}
 

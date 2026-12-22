@@ -18,7 +18,7 @@ struct SolverParams{
     const UniformMeshParams mesh;
     const BC_Params bc;
     const IOParams io;
-    const MOOD_Scheme scheme;
+    const PrimaryScheme scheme;
     const Integrator integrator;
     const std::string ic;
     const std::vector<std::string> passives;

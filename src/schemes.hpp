@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <variant>
 #include <vector>
 
 #include "common.hpp"
@@ -8,39 +9,36 @@
 
 enum class FallbackCascade {none, full, MUSCL, MUSCL0};
 
-struct BaseScheme {
+struct PolyScheme {
     const std::size_t p;
-    const SlopeLimiter MUSCL_limiter;
-    
-    BaseScheme(std::size_t degree);
-    BaseScheme(SlopeLimiter limiter);
-    BaseScheme(std::size_t degree, SlopeLimiter MUSCL_limiter);
-    bool is_MUSCL() const;
 };
 
-struct MOOD_Scheme : BaseScheme {
-    using BaseScheme::BaseScheme;
-
-    const std::size_t nrev = 0;
-    const std::vector<BaseScheme> fallback_schemes = {};
-    const Real tol = 0.0;
-    const bool numerical_admissibility_detection = false;
-    const bool physical_admissibility_detection  = false;
-    const bool smooth_extrema_detection          = false;
-    const bool include_corners = true;
-    MOOD_Scheme(std::size_t base_degree, SlopeLimiter limiter);
-    MOOD_Scheme(
-        std::size_t base_degree, 
-        std::size_t max_revs, 
-        FallbackCascade cascade, 
-        SlopeLimiter limiter,
-        Real tolerance,
-        bool use_NAD,
-        bool use_PAD,
-        bool use_SED,
-        bool include_corners
-    );
-    bool is_MUSCL() const;
+struct MUSCL_Scheme {
+    static constexpr std::size_t p = 1;
+    const SlopeLimiter limiter;
 };
 
-std::size_t compute_nghost(const MOOD_Scheme& scheme, std::size_t ndim);
+using BaseScheme = std::variant<PolyScheme, MUSCL_Scheme>;
+
+struct MOOD_Scheme {
+    const PolyScheme primary;
+    const std::vector<BaseScheme> fallback_schemes;
+    const std::size_t nrev;
+    const Real tol;
+    const bool numerical_admissibility_detection;
+    const bool physical_admissibility_detection;
+    const bool smooth_extrema_detection;
+    const bool include_corners;
+};
+
+using PrimaryScheme = std::variant<PolyScheme, MUSCL_Scheme, MOOD_Scheme>;
+
+std::vector<BaseScheme> make_fallback_schemes(
+    std::size_t p,
+    FallbackCascade cascade,
+    SlopeLimiter limiter,
+    std::size_t nrev
+);
+BaseScheme get_base_scheme(const PrimaryScheme& scheme);
+std::size_t get_degree(const PrimaryScheme& scheme);
+std::size_t compute_nghost(const PrimaryScheme& scheme, std::size_t ndim);
