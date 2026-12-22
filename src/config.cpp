@@ -43,6 +43,7 @@ namespace {
         std::size_t         ny = 1;
         std::size_t         nz = 1;
         std::string         output_dir = "out";
+        bool                overwrite = false;
         Real                P_min = 1e-12;
         bool                PAD = true;
         Real                rho_min = 1e-12;
@@ -123,7 +124,8 @@ namespace {
         const IOParams io{
             .fprint=config.fprint,
             .nout=config.nout,
-            .output_dir=config.output_dir
+            .output_dir=config.output_dir,
+            .overwrite=config.overwrite
         };
         const auto limiter = parse_MUSCL_limiter(config.MUSCL_limiter);
         const bool hancock = integrator == Integrator::hancock;
@@ -195,6 +197,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "ny") {input >> config.ny;}
         else if (key == "nz") {input >> config.nz;}
         else if (key == "output_dir") {input >> config.output_dir;}
+        else if (key == "overwrite") {input >> std::boolalpha >> config.overwrite;}
         else if (key == "p") {input >> config.p;}
         else if (key == "P_min") {input >> config.P_min;}
         else if (key == "PAD") {input >> std::boolalpha >> config.PAD;}

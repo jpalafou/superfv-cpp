@@ -37,7 +37,7 @@ namespace {
             while (!snapshot_schedule.empty() && snapshot_schedule.front() <= t) {
                 snapshot_schedule.erase(snapshot_schedule.begin());
             }
-            write_snapshot(params.io.output_dir, u, params.mesh, t, snapshot_idx);
+            write_snapshot(params.io, u, params.mesh, t, snapshot_idx);
             snapshot_idx++;
         }
     }

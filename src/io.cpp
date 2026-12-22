@@ -52,11 +52,11 @@ std::vector<Real> get_snapshot_schedule(Real tstop, std::size_t nout) {
     return {};
 }
 
-void write_snapshot(const std::filesystem::path& output_dir, const Array& u, const UniformMeshParams& mesh, Real t, std::size_t n) {
-    if (n == 0 && !std::filesystem::create_directories(output_dir)) {
-        throw std::runtime_error("snapshot folder already exists: " + output_dir.string());
+void write_snapshot(const IOParams& io, const Array& u, const UniformMeshParams& mesh, Real t, std::size_t n) {
+    if (n == 0 && !std::filesystem::create_directories(io.output_dir) && !io.overwrite) {
+        throw std::runtime_error("snapshot folder already exists: " + io.output_dir.string());
     }
-    const auto path = output_dir / std::format("snapshot_{}.bin", n);
+    const auto path = io.output_dir / std::format("snapshot_{}.bin", n);
     std::ofstream file(path, std::ios::binary);
     if (!file) {throw std::runtime_error("cannot open snapshot: " + path.string());}
 

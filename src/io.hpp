@@ -14,6 +14,7 @@ struct IOParams {
     const std::size_t fprint;
     const std::size_t nout;
     const std::filesystem::path output_dir;
+    const bool overwrite;
 };
 
 struct StepSummary {
@@ -34,4 +35,4 @@ std::vector<Real> get_snapshot_schedule(Real tstop, std::size_t nout);
 // Binary layout (native byte order): nx, ny, nz as uint64_t; then
 // xlim0, xlim1, ylim0, ylim1, zlim0, zlim1, t, and u as Real.
 // u is stored in (variable, x, y, z) order.
-void write_snapshot(const std::filesystem::path& output_dir, const Array& u, const UniformMeshParams& mesh, Real t, std::size_t n);
+void write_snapshot(const IOParams& io, const Array& u, const UniformMeshParams& mesh, Real t, std::size_t n);

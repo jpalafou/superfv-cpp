@@ -11,4 +11,4 @@
 - [x] Share a direction-aware Riemann solver wrapper between polynomial and MUSCL fluxes so velocity and momentum swaps happen in one place.
 - [x] Allocate temporary arrays outside the 1D and 2D polynomial interpolation loops in `hydro_rhs.cpp` and reuse them across cells.
 - [x] all config param strings should be all lowercase
-- [ ] overwrite arg
+- [x] overwrite arg
