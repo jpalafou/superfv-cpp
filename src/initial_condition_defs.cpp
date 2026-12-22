@@ -11,9 +11,15 @@
 #include "hydro.hpp"
 #include "utils.hpp"
 
-Primitives sinus_1d(const xyzCoord& x) {
+Real sinus(const xyzCoord& x) {
     const Real wave = std::sin(Real{2} * std::numbers::pi_v<Real> * x.x);
-    return {Real{1} + (Real{0.5} * wave + Real{0.5}), 1, 0, 0, 1};
+    return Real{0.5} * wave + Real{0.5};
+}
+
+// 5-variable hydro ICs
+
+Primitives sinus_1d(const xyzCoord& x) {
+    return {Real{1} + sinus(x), 1, 0, 0, 1};
 }
 
 Primitives square_1d(const xyzCoord& x) {
@@ -40,6 +46,25 @@ Primitives sedov_3d(const xyzCoord& x) {
     return {1, 0, 0, 0, P};
 }
 
+Primitives your_ic(const xyzCoord& x) {
+    // Define your IC here!
+    return {0, 0, 0, 0, 0};
+}
+
+// passive variable ICs (returns scalar)
+
+Real uniform(const xyzCoord&) {return 1.0;}
+Real left_half(const xyzCoord& x) {return x.x < 0.5 ? Real{1} : Real{0};}
+Real sphere(const xyzCoord& x) {
+    const Real dx = x.x - 0.5, dy = x.y - 0.5, dz = x.z - 0.5;
+    return dx * dx + dy * dy + dz * dz < 0.25 * 0.25 ? Real{1} : Real{0};
+}
+Real gaussian(const xyzCoord& x) {
+    const Real dx = x.x - Real{0.5};
+    return std::exp(-Real{100} * dx * dx);
+}
+Real your_passive_ic(const xyzCoord& x) {return uniform(x);}
+
 InitialCondition get_initial_condition(std::string_view name) {
     if (name == "sinus") {return sinus_1d;}
     if (name == "square") {return square_1d;}
@@ -47,5 +72,16 @@ InitialCondition get_initial_condition(std::string_view name) {
     if (name == "double_mach_reflection") {return [](const xyzCoord& x) {return double_mach_top(x, 0);};}
     if (name == "sedov_3d") {return sedov_3d;}
     if (name == "sod") {return sod_shock_tube_1d;}
+    if (name == "your_ic") {return your_ic;}
     throw std::invalid_argument("unknown initial condition: " + std::string(name));
+}
+
+PassiveIC get_passive_ic(std::string_view name) {
+    if (name == "sinus") {return sinus;}
+    if (name == "uniform") {return uniform;}
+    if (name == "left_half") {return left_half;}
+    if (name == "sphere") {return sphere;}
+    if (name == "gaussian") {return gaussian;}
+    if (name == "your_passive_ic") {return your_passive_ic;}
+    throw std::invalid_argument("unknown passive initial condition: " + std::string(name));
 }

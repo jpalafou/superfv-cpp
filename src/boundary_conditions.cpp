@@ -95,24 +95,16 @@ void apply_dirichlet_bc(Array& u, const BC_Context& context) {
     const std::function<Primitives(const xyzCoord&)> f = [g, &context](const xyzCoord& x) {
         return g(x, context.t);
     };
-    const UniformMeshParams& meshparams = context.meshparams;
-    const ijkCoord i = context.cell;
-    const xyzCoord x = context.get_cell_center();
-    Conservatives cell;
-    switch (meshparams.ndim()) {
-        case 1:
-            cell = compute_1d_conservative_average(f, context.p, x, meshparams.hx(), context.hydroparams);
-            break;
-        case 2:
-            cell = compute_2d_conservative_average(f, context.p, x, meshparams, context.hydroparams);
-            break;
-        case 3:
-            cell = compute_3d_conservative_average(f, context.p, x, meshparams, context.hydroparams);
-            break;
-        default:
-            throw std::invalid_argument("Dirichlet BC requires a 1D, 2D or 3D mesh");
-    }
-    set_conservatives(u, cell, i.i, i.j, i.k);
+    set_conservative_average(
+        u, 
+        context.cell, 
+        f, 
+        context.passives, 
+        context.p, 
+        context.get_cell_center(),
+        context.meshparams, 
+        context.hydroparams
+    );
 }
 
 bool BC_Params::x_periodic() const {return x_lower == "periodic" && x_upper == "periodic";}
@@ -122,7 +114,8 @@ bool BC_Params::z_periodic() const {return z_lower == "periodic" && z_upper == "
 BoundaryConditions bc_from_params(
     const BC_Params& bcparams, 
     const UniformMeshParams& meshparams, 
-    const SlabUniformMeshes& slabmeshes
+    const SlabUniformMeshes& slabmeshes,
+    const std::vector<PassiveIC>& passives
 ) {
     const std::size_t ndim = meshparams.ndim();
     return {
@@ -133,7 +126,8 @@ BoundaryConditions bc_from_params(
         .y_upper = ndim >= 2 ? get_boundary_condition(bcparams.y_upper) : BuiltinBC::none,
         .z_lower = ndim == 3 ? get_boundary_condition(bcparams.z_lower) : BuiltinBC::none,
         .z_upper = ndim == 3 ? get_boundary_condition(bcparams.z_upper) : BuiltinBC::none,
-        .slabmeshes = slabmeshes
+        .slabmeshes = slabmeshes,
+        .passives = passives
     };
 }
 
@@ -173,7 +167,7 @@ void apply_bc(
         }
     }
     const auto make_context = [&](Direction axis, Boundary side, const UniformMesh& slab, const BoundaryCondition& condition) {
-        return BC_Context{axis, side, {}, bc.nghost, slab, meshparams, p, hydroparams, t, condition};
+        return BC_Context{axis, side, {}, bc.nghost, slab, meshparams, p, hydroparams, t, condition, bc.passives};
     };
     BC_Context xlower_context = make_context(Direction::x, Boundary::lower, bc.slabmeshes.x0, bc.x_lower);
     BC_Context xupper_context = make_context(Direction::x, Boundary::upper, bc.slabmeshes.x1, bc.x_upper);

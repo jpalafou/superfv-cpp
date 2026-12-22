@@ -12,6 +12,8 @@
 namespace gauss_legendre {
     const Quadrature& get(std::size_t n) {
         switch (n) {
+            case 1:
+                return q1;
             case 2:
                 return q2;
             case 3:
@@ -24,84 +26,43 @@ namespace gauss_legendre {
     }
 }
 
-Conservatives compute_1d_conservative_average(
+void set_conservative_average(
+    Array& u, ijkCoord cell,
     const std::function<Primitives(const xyzCoord&)>& f,
-    std::size_t p,
-    const xyzCoord& x, 
-    Real h,
-    const HydroParams& hydroparams
-) {
-    if (p < 2) {return prim_to_cons(f(x), hydroparams.gamma);}
-    const Quadrature& q = gauss_legendre::get(p / 2 + 1);
-    Conservatives sum{};
-    for (std::size_t i = 0; i < q.x.size(); ++i) {
-        const xyzCoord node{x.x + q.x[i] * h / Real{2}};
-        const Conservatives u = prim_to_cons(f(node), hydroparams.gamma);
-        const Real w = q.w[i] / Real{2};
-        sum.rho += w * u.rho;
-        sum.m1  += w * u.m1;
-        sum.m2  += w * u.m2;
-        sum.m3  += w * u.m3;
-        sum.E   += w * u.E;
-    }
-    return sum;
-}
-
-Conservatives compute_2d_conservative_average(
-    const std::function<Primitives(const xyzCoord&)>& f,
+    const std::vector<PassiveIC>& passives,
     std::size_t p,
     const xyzCoord& x,
-    const UniformMeshParams& meshparams,
+    const UniformMeshParams& mesh, 
     const HydroParams& hydroparams
 ) {
-    if (p < 2) {return prim_to_cons(f(x), hydroparams.gamma);}
-    const Quadrature& q = gauss_legendre::get(p / 2 + 1);
+    const auto [i, j, k] = cell;
+    const Quadrature& qx = gauss_legendre::get(p / 2 + 1);
+    const Quadrature& qy = mesh.ndim() >= 2 ? qx : gauss_legendre::q1;
+    const Quadrature& qz = mesh.ndim() == 3 ? qx : gauss_legendre::q1;
     Conservatives sum{};
-    for (std::size_t i = 0; i < q.x.size(); ++i) {
-        for (std::size_t j = 0; j < q.x.size(); ++j) {
-            const xyzCoord node{
-                x.x + q.x[i] * meshparams.hx() / Real{2},
-                x.y + q.x[j] * meshparams.hy() / Real{2}, x.z
-            };
-            const Conservatives u = prim_to_cons(f(node), hydroparams.gamma);
-            const Real w = q.w[i] * q.w[j] / Real{4};
-            sum.rho += w * u.rho;
-            sum.m1  += w * u.m1;
-            sum.m2  += w * u.m2;
-            sum.m3  += w * u.m3;
-            sum.E   += w * u.E;
-        }
+    for (std::size_t v = n_hydro; v < u.get_nvars(); ++v) {
+        u(v, i, j, k) = 0;
     }
-    return sum;
-}
-
-Conservatives compute_3d_conservative_average(
-    const std::function<Primitives(const xyzCoord&)>& f,
-    std::size_t p,
-    const xyzCoord& x,
-    const UniformMeshParams& meshparams,
-    const HydroParams& hydroparams
-) {
-    if (p < 2) {return prim_to_cons(f(x), hydroparams.gamma);}
-    const Quadrature& q = gauss_legendre::get(p / 2 + 1);
-    Conservatives sum{};
-    for (std::size_t i = 0; i < q.x.size(); ++i) {
-        for (std::size_t j = 0; j < q.x.size(); ++j) {
-            for (std::size_t k = 0; k < q.x.size(); ++k) {
+    for (std::size_t a = 0; a < qx.x.size(); ++a) {
+        for (std::size_t b = 0; b < qy.x.size(); ++b) {
+            for (std::size_t c = 0; c < qz.x.size(); ++c) {
                 const xyzCoord node{
-                    x.x + q.x[i] * meshparams.hx() / Real{2},
-                    x.y + q.x[j] * meshparams.hy() / Real{2},
-                    x.z + q.x[k] * meshparams.hz() / Real{2}
+                    x.x + qx.x[a] * mesh.hx() / Real{2},
+                    x.y + qy.x[b] * mesh.hy() / Real{2},
+                    x.z + qz.x[c] * mesh.hz() / Real{2}
                 };
-                const Conservatives u = prim_to_cons(f(node), hydroparams.gamma);
-                const Real w = q.w[i] * q.w[j] * q.w[k] / Real{8};
-                sum.rho += w * u.rho;
-                sum.m1  += w * u.m1;
-                sum.m2  += w * u.m2;
-                sum.m3  += w * u.m3;
-                sum.E   += w * u.E;
+                const Conservatives value = prim_to_cons(f(node), hydroparams.gamma);
+                const Real w = qx.w[a] * qy.w[b] * qz.w[c] / Real{8};
+                sum.rho += w * value.rho;
+                sum.m1  += w * value.m1;
+                sum.m2  += w * value.m2;
+                sum.m3  += w * value.m3;
+                sum.E   += w * value.E;
+                for (std::size_t v = n_hydro; v < u.get_nvars(); ++v) {
+                    u(v, i, j, k) += w * value.rho * passives[v - n_hydro](node); // convert passives to conservatives
+                }
             }
         }
     }
-    return sum;
+    set_conservatives(u, sum, i, j, k);
 }

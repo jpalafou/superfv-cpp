@@ -45,11 +45,14 @@ namespace {
 
 Array superfv(const SolverParams& params) {
     const InitialCondition ic_func = get_initial_condition(params.ic);
+    std::vector<PassiveIC> passive_ics;
+    for (const auto& name : params.passives) {passive_ics.push_back(get_passive_ic(name));}
+
     const std::size_t ndim = params.mesh.ndim();
     const SlabUniformMeshes slabmeshes = get_slab_uniform_meshes(params.mesh, params.bc.nghost);
-    const BoundaryConditions bc = bc_from_params(params.bc, params.mesh, slabmeshes);
+    const BoundaryConditions bc = bc_from_params(params.bc, params.mesh, slabmeshes, passive_ics);
     UniformMesh mesh = UniformMesh(params.mesh);
-    Array uold = ic(ic_func, mesh, params.scheme.p, params.hydro);
+    Array uold = ic(ic_func, passive_ics, mesh, params.scheme.p, params.hydro);
     Array f(uold.get_nvars(), uold.get_nx() + 1, uold.get_ny(), uold.get_nz());
     Array g, h;
     if (ndim >= 2) {

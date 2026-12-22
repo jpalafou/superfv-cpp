@@ -37,7 +37,7 @@ namespace {
 }
 
 namespace {
-    Conservatives normal_riemann_solver(Primitives lower, Primitives upper, const HydroParams& hydroparams, Direction normal) {
+    RiemannResult normal_riemann_solver(Primitives lower, Primitives upper, const HydroParams& hydroparams, Direction normal) {
         if (normal == Direction::x) {return riemann_solver(lower, upper, hydroparams);}
 
         // SuperFV orders the components as (y, x, z) or (z, x, y).
@@ -47,10 +47,11 @@ namespace {
         }
         std::swap(lower.v1, lower.v2);
         std::swap(upper.v1, upper.v2);
-        Conservatives flux = riemann_solver(lower, upper, hydroparams);
+        RiemannResult result = riemann_solver(lower, upper, hydroparams);
+        Conservatives& flux = result.flux;
         std::swap(flux.m1, flux.m2);
         if (normal == Direction::z) {std::swap(flux.m2, flux.m3);}
-        return flux;
+        return result;
     }
 
     void update_1d_polynomial_fluxes(const Array& upad, Array& f, int p, std::size_t nghost, const HydroParams& hydroparams) {
@@ -81,7 +82,13 @@ namespace {
             const std::size_t iadj = i + nghost - 1;
             const Primitives wl = cons_to_prim(conservatives_at(ur, iadj), hydroparams.gamma);
             const Primitives wr = cons_to_prim(conservatives_at(ul, iadj + 1), hydroparams.gamma);
-            set_conservatives(f, riemann_solver(wl, wr, hydroparams), i);
+            const RiemannResult result = riemann_solver(wl, wr, hydroparams);
+            set_conservatives(f, result.flux, i);
+            for (std::size_t v = n_hydro; v < f.get_nvars(); ++v) {
+                const Real XL = ur(v, iadj) / wl.rho;
+                const Real XR = ul(v, iadj + 1) / wr.rho;
+                f(v, i) = result.passive_flux(XL, XR);
+            }
         }
     }
 
@@ -133,6 +140,10 @@ namespace {
 
                 set_primitives(wl, cons_to_prim(conservatives_at(u0, 0), hydroparams.gamma), i, j);
                 set_primitives(wr, cons_to_prim(conservatives_at(u1, 0), hydroparams.gamma), i, j);
+                for (std::size_t v = n_hydro; v < upad.get_nvars(); ++v) {
+                    wl(v, i, j) = u0(v, 0) / u0(cons::rho, 0);
+                    wr(v, i, j) = u1(v, 0) / u1(cons::rho, 0);
+                }
             }
         }
 
@@ -147,8 +158,11 @@ namespace {
                 const std::size_t j0 = xnormal ? j1 : j1 - 1;
                 Primitives lower = primitives_at(wr, i0, j0);
                 Primitives upper = primitives_at(wl, i1, j1);
-                const Conservatives flux_node = normal_riemann_solver(lower, upper, hydroparams, normal);
-                set_conservatives(fnodal, flux_node, i, j);
+                const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, normal);
+                set_conservatives(fnodal, result.flux, i, j);
+                for (std::size_t v = n_hydro; v < fnodal.get_nvars(); ++v) {
+                    fnodal(v, i, j) = result.passive_flux(wr(v, i0, j0), wl(v, i1, j1));
+                }
             }
         }
 
@@ -228,6 +242,10 @@ namespace {
 
                     set_primitives(wl, cons_to_prim(conservatives_at(u0, 0), hydroparams.gamma), i, j, k);
                     set_primitives(wr, cons_to_prim(conservatives_at(u1, 0), hydroparams.gamma), i, j, k);
+                    for (std::size_t v = n_hydro; v < upad.get_nvars(); ++v) {
+                        wl(v, i, j, k) = u0(v, 0) / u0(cons::rho, 0);
+                        wr(v, i, j, k) = u1(v, 0) / u1(cons::rho, 0);
+                    }
                 }
             }
         }
@@ -247,8 +265,11 @@ namespace {
                     const std::size_t k0 = znormal ? k1 - 1 : k1;
                     Primitives lower = primitives_at(wr, i0, j0, k0);
                     Primitives upper = primitives_at(wl, i1, j1, k1);
-                    const Conservatives flux_node = normal_riemann_solver(lower, upper, hydroparams, normal);
-                    set_conservatives(fnodal, flux_node, i, j, k);
+                    const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, normal);
+                    set_conservatives(fnodal, result.flux, i, j, k);
+                    for (std::size_t v = n_hydro; v < fnodal.get_nvars(); ++v) {
+                        fnodal(v, i, j, k) = result.passive_flux(wr(v, i0, j0, k0), wl(v, i1, j1, k1));
+                    }
                 }
             }
         }
@@ -335,6 +356,9 @@ namespace {
                 wpad(prim::vy,  i) += half_dt * dwdt.v2;
                 wpad(prim::vz,  i) += half_dt * dwdt.v3;
                 wpad(prim::P,   i) += half_dt * dwdt.P;
+                for (std::size_t v = n_hydro; v < wpad.get_nvars(); ++v) {
+                    wpad(v, i) -= half_dt * wpad(prim::vx, i) * wslope(v, i) / h;
+                }
             }
         }
 
@@ -354,7 +378,11 @@ namespace {
             const std::size_t iadj = i + nghost - 1;
             const Primitives lower = primitives_at(wr, iadj);
             const Primitives upper = primitives_at(wl, iadj + 1);
-            set_conservatives(f, riemann_solver(lower, upper, hydroparams), i);
+            const RiemannResult result = riemann_solver(lower, upper, hydroparams);
+            set_conservatives(f, result.flux, i);
+            for (std::size_t v = n_hydro; v < f.get_nvars(); ++v) {
+                f(v, i) = result.passive_flux(wr(v, iadj), wl(v, iadj + 1));
+            }
         }
     }
 
@@ -404,28 +432,56 @@ namespace {
                     w(prim::vy,  i, j) += half_dt * dwdt.v2;
                     w(prim::vz,  i, j) += half_dt * dwdt.v3;
                     w(prim::P,   i, j) += half_dt * dwdt.P;
+                    for (std::size_t v = n_hydro; v < w.get_nvars(); ++v) {
+                        w(v, i, j) -= half_dt * (
+                            w(prim::vx, i, j) * sx(v, i, j) / hx +
+                            w(prim::vy, i, j) * sy(v, i, j) / hy
+                        );
+                    }
                 }
             }
         }
 
-        const auto face_state = [&w](const Array& slope, std::size_t i, std::size_t j, Real offset) {
-            const auto value = [&](std::size_t v) {return w(v, i, j) + offset * slope(v, i, j);};
-            return Primitives{value(prim::rho), value(prim::vx), value(prim::vy), value(prim::vz), value(prim::P)};
-        };
+        // compute x-face fluxes
+        Array wl(w.get_nvars(), 1), wr(w.get_nvars(), 1);
         for (std::size_t i = 0; i < f.get_nx(); ++i) {
+            const std::size_t ish = i + nghost;
             for (std::size_t j = 0; j < f.get_ny(); ++j) {
-                const std::size_t ii = i + nghost, jj = j + nghost;
-                Primitives lower = face_state(sx, ii - 1, jj, 0.5);
-                Primitives upper = face_state(sx, ii, jj, -0.5);
-                set_conservatives(f, normal_riemann_solver(lower, upper, hydroparams, Direction::x), i, j);
+                const std::size_t jsh = j + nghost;
+
+                for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                    wl(v, 0) = w(v, ish-1, jsh) + 0.5 * sx(v, ish-1, jsh);
+                    wr(v, 0) = w(v, ish  , jsh) - 0.5 * sx(v, ish  , jsh);
+                }
+
+                const Primitives lower = primitives_at(wl, 0);
+                const Primitives upper = primitives_at(wr, 0);
+                const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, Direction::x);
+                set_conservatives(f, result.flux, i, j);
+                for (std::size_t v = n_hydro; v < f.get_nvars(); ++v) {
+                    f(v, i, j) = result.passive_flux(wl(v, 0), wr(v, 0));
+                }
             }
         }
+
+        // compute y-face fluxes
         for (std::size_t i = 0; i < g.get_nx(); ++i) {
+            const std::size_t ish = i + nghost;
             for (std::size_t j = 0; j < g.get_ny(); ++j) {
-                const std::size_t ii = i + nghost, jj = j + nghost;
-                Primitives lower = face_state(sy, ii, jj - 1, 0.5);
-                Primitives upper = face_state(sy, ii, jj, -0.5);
-                set_conservatives(g, normal_riemann_solver(lower, upper, hydroparams, Direction::y), i, j);
+                const std::size_t jsh = j + nghost;
+
+                for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                    wl(v, 0) = w(v, ish, jsh-1) + 0.5 * sy(v, ish, jsh-1);
+                    wr(v, 0) = w(v, ish,   jsh) - 0.5 * sy(v, ish,   jsh);
+                }
+
+                const Primitives lower = primitives_at(wl, 0);
+                const Primitives upper = primitives_at(wr, 0);
+                const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, Direction::y);
+                set_conservatives(g, result.flux, i, j);
+                for (std::size_t v = n_hydro; v < g.get_nvars(); ++v) {
+                    g(v, i, j) = result.passive_flux(wl(v, 0), wr(v, 0));
+                }
             }
         }
     }
@@ -470,39 +526,102 @@ namespace {
                 for (std::size_t j = nghost - 1; j <= w.get_ny() - nghost; ++j) {
                     for (std::size_t k = nghost - 1; k <= w.get_nz() - nghost; ++k) {
                         const Primitives dwdt = hancock_predictor_3d(
-                            primitives_at(w, i, j, k), primitives_at(sx, i, j, k),
-                            primitives_at(sy, i, j, k), primitives_at(sz, i, j, k), hydroparams.gamma, hx, hy, hz
+                            primitives_at(w, i, j, k),
+                            primitives_at(sx, i, j, k),
+                            primitives_at(sy, i, j, k),
+                            primitives_at(sz, i, j, k),
+                            hydroparams.gamma, hx, hy, hz
                         );
                         w(prim::rho, i, j, k) += half_dt * dwdt.rho;
                         w(prim::vx,  i, j, k) += half_dt * dwdt.v1;
                         w(prim::vy,  i, j, k) += half_dt * dwdt.v2;
                         w(prim::vz,  i, j, k) += half_dt * dwdt.v3;
                         w(prim::P,   i, j, k) += half_dt * dwdt.P;
+                        for (std::size_t v = n_hydro; v < w.get_nvars(); ++v) {
+                            w(v, i, j, k) -= half_dt * (
+                                w(prim::vx, i, j, k) * sx(v, i, j, k) / hx +
+                                w(prim::vy, i, j, k) * sy(v, i, j, k) / hy +
+                                w(prim::vz, i, j, k) * sz(v, i, j, k) / hz
+                            );
+                        }
                     }
                 }
             }
         }
 
-        const auto update_faces = [&](Array& flux, const Array& slope, Direction normal) {
-            const auto face_state = [&](std::size_t i, std::size_t j, std::size_t k, Real offset) {
-                const auto value = [&](std::size_t v) {return w(v, i, j, k) + offset * slope(v, i, j, k);};
-                return Primitives{value(prim::rho), value(prim::vx), value(prim::vy), value(prim::vz), value(prim::P)};
-            };
-            for (std::size_t i = 0; i < flux.get_nx(); ++i) {
-                for (std::size_t j = 0; j < flux.get_ny(); ++j) {
-                    for (std::size_t k = 0; k < flux.get_nz(); ++k) {
-                        const std::size_t ii = i + nghost, jj = j + nghost, kk = k + nghost;
-                        const Primitives lower = face_state(ii - (normal == Direction::x), jj - (normal == Direction::y),
-                                                            kk - (normal == Direction::z), 0.5);
-                        const Primitives upper = face_state(ii, jj, kk, -0.5);
-                        set_conservatives(flux, normal_riemann_solver(lower, upper, hydroparams, normal), i, j, k);
+        Array wl(w.get_nvars(), 1), wr(w.get_nvars(), 1);
+
+        // compute x-face fluxes
+        for (std::size_t i = 0; i < f.get_nx(); ++i) {
+            const std::size_t ish = i + nghost;
+            for (std::size_t j = 0; j < f.get_ny(); ++j) {
+                const std::size_t jsh = j + nghost;
+                for (std::size_t k = 0; k < f.get_nz(); ++k) {
+                    const std::size_t ksh = k + nghost;
+
+                    for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                        wl(v, 0) = w(v, ish-1, jsh, ksh) + 0.5 * sx(v, ish-1, jsh, ksh);
+                        wr(v, 0) = w(v, ish,   jsh, ksh) - 0.5 * sx(v,   ish, jsh, ksh);
+                    }
+
+                    const Primitives lower = primitives_at(wl, 0);
+                    const Primitives upper = primitives_at(wr, 0);
+                    const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, Direction::x);
+                    set_conservatives(f, result.flux, i, j, k);
+                    for (std::size_t v = n_hydro; v < f.get_nvars(); ++v) {
+                        f(v, i, j, k) = result.passive_flux(wl(v, 0), wr(v, 0));
                     }
                 }
             }
-        };
-        update_faces(f, sx, Direction::x);
-        update_faces(g, sy, Direction::y);
-        update_faces(h, sz, Direction::z);
+        }
+
+        // compute y-face fluxes
+        for (std::size_t i = 0; i < g.get_nx(); ++i) {
+            const std::size_t ish = i + nghost;
+            for (std::size_t j = 0; j < g.get_ny(); ++j) {
+                const std::size_t jsh = j + nghost;
+                for (std::size_t k = 0; k < g.get_nz(); ++k) {
+                    const std::size_t ksh = k + nghost;
+
+                    for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                        wl(v, 0) = w(v, ish, jsh-1, ksh) + 0.5 * sy(v, ish, jsh-1, ksh);
+                        wr(v, 0) = w(v, ish,   jsh, ksh) - 0.5 * sy(v, ish,   jsh, ksh);
+                    }
+
+                    const Primitives lower = primitives_at(wl, 0);
+                    const Primitives upper = primitives_at(wr, 0);
+                    const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, Direction::y);
+                    set_conservatives(g, result.flux, i, j, k);
+                    for (std::size_t v = n_hydro; v < g.get_nvars(); ++v) {
+                        g(v, i, j, k) = result.passive_flux(wl(v, 0), wr(v, 0));
+                    }
+                }
+            }
+        }
+
+        // compute z-face fluxes
+        for (std::size_t i = 0; i < h.get_nx(); ++i) {
+            const std::size_t ish = i + nghost;
+            for (std::size_t j = 0; j < h.get_ny(); ++j) {
+                const std::size_t jsh = j + nghost;
+                for (std::size_t k = 0; k < h.get_nz(); ++k) {
+                    const std::size_t ksh = k + nghost;
+
+                    for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                        wl(v, 0) = w(v, ish, jsh, ksh-1) + 0.5 * sz(v, ish, jsh, ksh-1);
+                        wr(v, 0) = w(v, ish, jsh,   ksh) - 0.5 * sz(v, ish, jsh,   ksh);
+                    }
+
+                    const Primitives lower = primitives_at(wl, 0);
+                    const Primitives upper = primitives_at(wr, 0);
+                    const RiemannResult result = normal_riemann_solver(lower, upper, hydroparams, Direction::z);
+                    set_conservatives(h, result.flux, i, j, k);
+                    for (std::size_t v = n_hydro; v < h.get_nvars(); ++v) {
+                        h(v, i, j, k) = result.passive_flux(wl(v, 0), wr(v, 0));
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "array.hpp"
 #include "boundary_conditions.hpp"
@@ -20,6 +21,7 @@ struct SolverParams{
     const MOOD_Scheme scheme;
     const Integrator integrator;
     const std::string ic;
+    const std::vector<std::string> passives;
     const Real tstop;
     const std::size_t max_steps;
     const bool clip_last_dt;

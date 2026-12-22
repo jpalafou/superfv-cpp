@@ -10,6 +10,7 @@
 #include "boundary_conditions.hpp"
 #include "common.hpp"
 #include "hydro.hpp"
+#include "quadrature.hpp"
 #include "utils.hpp"
 
 Primitives double_mach_inflow(const xyzCoord&, Real) {
@@ -32,9 +33,10 @@ void double_mach_bottom(Array& ubc, const BC_Context& context) {
         apply_reflective_bc(ubc, context);
         return;
     }
-    const Conservatives inflow = prim_to_cons(double_mach_inflow(x, context.t), context.hydroparams.gamma);
-    const ijkCoord cell = context.cell;
-    set_conservatives(ubc, inflow, cell.i, cell.j);
+    const auto inflow = [&](const xyzCoord& node) {return double_mach_inflow(node, context.t);};
+    set_conservative_average(
+        ubc, context.cell, inflow, context.passives, context.p, x, context.meshparams, context.hydroparams
+    );
 }
 
 BoundaryCondition get_boundary_condition(std::string_view name) {

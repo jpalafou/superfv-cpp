@@ -2,11 +2,13 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "array.hpp"
 #include "boundary_condition_defs.hpp"
 #include "common.hpp"
 #include "hydro.hpp"
+#include "initial_condition_defs.hpp"
 #include "mesh.hpp"
 #include "utils.hpp"
 
@@ -23,6 +25,7 @@ struct BC_Context {
     const HydroParams& hydroparams;
     Real t;
     const BoundaryCondition& bc;
+    const std::vector<PassiveIC>& passives;
 
     xyzCoord get_cell_center() const;
 };
@@ -40,12 +43,14 @@ struct BoundaryConditions {
     const std::size_t nghost;
     const BoundaryCondition x_lower, x_upper, y_lower, y_upper, z_lower, z_upper;
     const SlabUniformMeshes& slabmeshes;
+    const std::vector<PassiveIC>& passives;
 };
 
 BoundaryConditions bc_from_params(
     const BC_Params& bcparams, 
     const UniformMeshParams& meshparams,
-    const SlabUniformMeshes& slabmeshes
+    const SlabUniformMeshes& slabmeshes,
+    const std::vector<PassiveIC>& passives
 );
 
 Array get_padded_u(const Array& u, std::size_t nghost, const std::size_t ndim);

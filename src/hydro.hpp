@@ -5,6 +5,8 @@
 #include "array.hpp"
 #include "common.hpp"
 
+inline constexpr std::size_t n_hydro = 5;
+
 namespace prim {inline constexpr std::size_t rho = 0, vx = 1, vy = 2, vz = 3, P = 4;}
 namespace cons {inline constexpr std::size_t rho = 0, mx = 1, my = 2, mz = 3, E = 4;}
 

@@ -147,6 +147,9 @@ void cons_to_prim_array(const Array& u, Array& w, Real gamma) {
             for (std::size_t k = 0; k < u.get_nz(); k++) {
                 const Conservatives ucell = conservatives_at(u, i, j, k);
                 set_primitives(w, cons_to_prim(ucell, gamma), i, j, k);
+                for (std::size_t v = n_hydro; v < u.get_nvars(); ++v) {
+                    w(v, i, j, k) = u(v, i, j, k) / ucell.rho;
+                }
             }
         }
     }

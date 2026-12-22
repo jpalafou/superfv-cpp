@@ -7,12 +7,14 @@
 
 #include "common.hpp"
 #include "hydro.hpp"
+#include "initial_condition_defs.hpp"
 #include "mesh.hpp"
 #include "utils.hpp"
 
 struct Quadrature {const std::vector<Real> x, w;};
 
 namespace gauss_legendre {
+    inline const Quadrature q1{{0}, {2}};
     inline const Quadrature q2{
         {
             -std::sqrt(Real{3}) / Real{3},
@@ -52,26 +54,12 @@ namespace gauss_legendre {
     const Quadrature& get(std::size_t n);
 }
 
-Conservatives compute_1d_conservative_average(
+void set_conservative_average(
+    Array& u, ijkCoord cell,
     const std::function<Primitives(const xyzCoord&)>& f,
-    std::size_t p,
-    const xyzCoord& x, 
-    Real h,
-    const HydroParams& hydroparams
-);
-
-Conservatives compute_2d_conservative_average(
-    const std::function<Primitives(const xyzCoord&)>& f,
+    const std::vector<PassiveIC>& passives,
     std::size_t p,
     const xyzCoord& x,
-    const UniformMeshParams& meshparams,
-    const HydroParams& hydroparams
-);
-
-Conservatives compute_3d_conservative_average(
-    const std::function<Primitives(const xyzCoord&)>& f,
-    std::size_t p,
-    const xyzCoord& x,
-    const UniformMeshParams& meshparams,
+    const UniformMeshParams& mesh, 
     const HydroParams& hydroparams
 );

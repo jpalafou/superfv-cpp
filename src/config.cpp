@@ -8,6 +8,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "boundary_conditions.hpp"
 #include "common.hpp"
@@ -18,6 +19,8 @@
 #include "ode.hpp"
 #include "schemes.hpp"
 #include "solver.hpp"
+
+using PassivesVector = std::vector<std::string>;
 
 namespace {
     struct Config {
@@ -47,6 +50,7 @@ namespace {
         bool                overwrite = false;
         Real                P_min = 1e-12;
         bool                PAD = true;
+        PassivesVector      passives;
         Real                rho_min = 1e-12;
         std::string         riemann_solver = "hllc";
         bool                SED = true;
@@ -156,6 +160,7 @@ namespace {
             .scheme = scheme,
             .integrator = integrator,
             .ic = config.ic,
+            .passives = config.passives,
             .tstop = config.tstop,
             .max_steps = config.max_steps,
             .clip_last_dt = config.clip_last_dt
@@ -206,6 +211,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "p") {input >> config.p;}
         else if (key == "P_min") {input >> config.P_min;}
         else if (key == "PAD") {input >> std::boolalpha >> config.PAD;}
+        else if (key == "passive") {input >> config.passives.emplace_back();}
         else if (key == "rho_min") {input >> config.rho_min;}
         else if (key == "riemann_solver") {input >> config.riemann_solver;}
         else if (key == "SED") {input >> std::boolalpha >> config.SED;}

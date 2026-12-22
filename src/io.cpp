@@ -61,6 +61,7 @@ void write_snapshot(const IOParams& io, const Array& u, const UniformMeshParams&
     if (!file) {throw std::runtime_error("cannot open snapshot: " + path.string());}
 
     const std::uint64_t dimensions[] = {
+        static_cast<std::uint64_t>(u.get_nvars()),
         static_cast<std::uint64_t>(mesh.nx),
         static_cast<std::uint64_t>(mesh.ny),
         static_cast<std::uint64_t>(mesh.nz)
