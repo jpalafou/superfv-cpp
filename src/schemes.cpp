@@ -1,11 +1,13 @@
 #include "schemes.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <stdexcept>
 #include <vector>
 
 #include "common.hpp"
 #include "muscl.hpp"
+#include "stencils.hpp"
 
 namespace {
     std::vector<BaseScheme> make_fallback_schemes(std::size_t p, FallbackCascade cascade, SlopeLimiter limiter, std::size_t nrev) {
@@ -71,3 +73,31 @@ MOOD_Scheme::MOOD_Scheme(
 {}
 
 bool MOOD_Scheme::is_MUSCL() const {return BaseScheme::is_MUSCL() && nrev == 0;}
+
+std::size_t compute_nghost(const MOOD_Scheme& scheme, std::size_t ndim) {
+    const auto flux_depth = [ndim](const BaseScheme& base) -> std::size_t {
+        // The slope of the first exterior cell needs its outer neighbor.
+        if (base.is_MUSCL()) {return 2;}
+
+        const Stencil& left = conservative_interpolation::get(Position::left, base.p);
+        const std::size_t normal = left.left_reach() + 1;
+        if (ndim == 1) {return normal;}
+
+        // Center interpolation and flux integration use the same transverse axis.
+        const Stencil& center = conservative_interpolation::get(Position::center, base.p);
+        const Stencil& integral = transverse_integration::get(base.p);
+        return std::max(normal, center.left_reach() + integral.left_reach());
+    };
+
+    std::size_t nghost = flux_depth(scheme);
+    if (scheme.nrev == 0) {return nghost;}
+
+    for (const BaseScheme& fallback : scheme.fallback_schemes) {
+        nghost = std::max(nghost, flux_depth(fallback));
+    }
+    if (scheme.numerical_admissibility_detection) {
+        const std::size_t reach = scheme.smooth_extrema_detection ? 2 : 1;
+        nghost = std::max(nghost, reach);
+    }
+    return nghost;
+}

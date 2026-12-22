@@ -88,7 +88,6 @@ namespace {
     }
 
     Array compute_alpha_array_3d(const Array& upad, std::size_t nghost) {
-        if (nghost < 2) {throw std::invalid_argument("3D SED needs two ghost layers");}
         Array alpha(upad.get_nvars(), upad.get_nx() - 2 * nghost,
                     upad.get_ny() - 2 * nghost, upad.get_nz() - 2 * nghost);
         for (std::size_t v = 0; v < alpha.get_nvars(); ++v) {
@@ -113,6 +112,7 @@ namespace {
 }
 
 Array compute_alpha_array(const Array& upad, std::size_t nghost, std::size_t ndim) {
+    if (nghost < 2) {throw std::invalid_argument("SED needs two ghost layers");}
     switch (ndim) {
         case 1:
             return compute_alpha_array_1d(upad, nghost);

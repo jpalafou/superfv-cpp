@@ -4,6 +4,7 @@
 #include <fstream>
 #include <ios>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -22,7 +23,6 @@ namespace {
     struct Config {
         // required config members start with invalid values.
         std::string         integrator;
-        int                 nghost = -1;
         int                 nx = -1;
         int                 p = -1;
         std::string         ic;
@@ -38,6 +38,7 @@ namespace {
         std::size_t         max_steps =  std::numeric_limits<std::size_t>::max();
         std::string         MUSCL_limiter = "moncen";
         bool                NAD = true;
+        std::optional<int>  nghost;
         std::size_t         nout = 0;
         std::size_t         nrev = 1;
         std::size_t         ny = 1;
@@ -112,15 +113,6 @@ namespace {
             .zlim1 = config.zlim1,
             .nz = config.nz
         };
-        const BC_Params bc{
-            .nghost = static_cast<std::size_t>(config.nghost),
-            .x_lower = config.x_lower,
-            .x_upper = config.x_upper,
-            .y_lower = config.y_lower,
-            .y_upper = config.y_upper,
-            .z_lower = config.z_lower,
-            .z_upper = config.z_upper
-        };
         const IOParams io{
             .fprint=config.fprint,
             .nout=config.nout,
@@ -143,6 +135,15 @@ namespace {
             config.SED,
             config.include_corners
         );
+        const BC_Params bc{
+            .nghost = config.nghost ? static_cast<std::size_t>(*config.nghost) : compute_nghost(scheme, mesh.ndim()),
+            .x_lower = config.x_lower,
+            .x_upper = config.x_upper,
+            .y_lower = config.y_lower,
+            .y_upper = config.y_upper,
+            .z_lower = config.z_lower,
+            .z_upper = config.z_upper
+        };
         return {
             .hydro = hydro,
             .mesh = mesh,
@@ -190,7 +191,7 @@ SolverParams read_config(const std::string& path) {
         else if (key == "max_steps") {input >> config.max_steps;}
         else if (key == "MUSCL_limiter") {input >> config.MUSCL_limiter;}
         else if (key == "NAD") {input >> std::boolalpha >> config.NAD;}
-        else if (key == "nghost") {input >> config.nghost;}
+        else if (key == "nghost") {input >> config.nghost.emplace();}
         else if (key == "nout") {input >> config.nout;}
         else if (key == "nrev") {input >> config.nrev;}
         else if (key == "nx") {input >> config.nx;}
@@ -225,7 +226,7 @@ SolverParams read_config(const std::string& path) {
     }
     if (file.bad()) {throw std::invalid_argument("cannot read config file: " + path);}
     if (config.integrator.empty()) {throw std::invalid_argument(path + ": missing required key: integrator");}
-    if (config.nghost == -1) {throw std::invalid_argument(path + ": missing required key: nghost");}
+    if (config.nghost && *config.nghost < 1) {throw std::invalid_argument(path + ": nghost must be positive");}
     if (config.nx == -1) {throw std::invalid_argument(path + ": missing required key: nx");}
     if (config.p == -1) {throw std::invalid_argument(path + ": missing required key: p");}
     if (config.ic.empty()) {throw std::invalid_argument(path + ": missing required key: ic");}

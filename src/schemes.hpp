@@ -43,3 +43,4 @@ struct MOOD_Scheme : BaseScheme {
     bool is_MUSCL() const;
 };
 
+std::size_t compute_nghost(const MOOD_Scheme& scheme, std::size_t ndim);

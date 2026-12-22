@@ -58,7 +58,8 @@ namespace {
         Array ur = get_empty_copy(upad);
         Stencil  left = conservative_interpolation::get(Position::left,  p);
         Stencil right = conservative_interpolation::get(Position::right, p);
-        std::size_t reach = left.left_reach();
+        const std::size_t reach = left.left_reach();
+        if (nghost < reach + 1) {throw std::invalid_argument("insufficient ghost depth for 1D polynomial fluxes");}
 
         // interpolate left and right faces
         Array u0(upad.get_nvars(), 1), u1(upad.get_nvars(), 1);
@@ -308,6 +309,7 @@ namespace {
 
     void update_1d_MUSCL_fluxes(const Array& upad, Array& f, SlopeLimiter limiter, std::size_t nghost,
                                 const HydroParams& hydroparams, Real h, Real dt) {
+        if (nghost < 2) {throw std::invalid_argument("1D MUSCL fluxes need two ghost layers");}
         Array wpad = get_empty_copy(upad);
         cons_to_prim_array(upad, wpad, hydroparams.gamma);
         Array wslope = get_empty_copy(wpad);
