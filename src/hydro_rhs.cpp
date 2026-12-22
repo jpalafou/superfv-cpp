@@ -108,7 +108,7 @@ namespace {
         Array umidplane = get_empty_copy(upad);
         Array    fnodal = get_empty_copy(upad);
 
-        // interpolate midplane
+        // interpolate midline
         const std::size_t  xc_reach = xnormal ? 0 : center.left_reach();
         const std::size_t  yc_reach = xnormal ? center.left_reach() : 0;
         Array um(upad.get_nvars(), 1, 1);
@@ -154,6 +154,114 @@ namespace {
         // integrate nodal fluxes
         stencil_sweep_2d(fnodal, flux, integral, trans_axis, xnormal ? 0 : nghost, xnormal ? nghost : 0);
     }
+
+    void update_3d_polynomial_face_fluxes(
+        const Array& upad,
+        Array& flux,
+        Direction normal,
+        std::size_t p,
+        std::size_t nghost,
+        const HydroParams& hydroparams
+    ) {
+        const Stencil& left = conservative_interpolation::get(Position::left, p);
+        const Stencil& right = conservative_interpolation::get(Position::right, p);
+        const Stencil& center = conservative_interpolation::get(Position::center, p);
+        const Stencil& integral = transverse_integration::get(p);
+        if (nghost < std::max(left.left_reach() + 1, center.left_reach() + integral.left_reach())) {
+            throw std::invalid_argument("insufficient ghost depth for 3D polynomial fluxes");
+        }
+        const bool xnormal = normal == Direction::x;
+        const bool ynormal = normal == Direction::y;
+        const bool znormal = normal == Direction::z;
+        const std::size_t normal_axis = xnormal ? 1 : (ynormal ? 2 : 3);
+        const std::size_t  plane_axis = normal_axis % 3 + 1;
+        const std::size_t   line_axis = plane_axis % 3 + 1;
+
+        Array        wl = get_empty_copy(upad);
+        Array        wr = get_empty_copy(upad);
+        Array umidplane = get_empty_copy(upad);
+        Array  umidline = get_empty_copy(upad);
+        Array    fnodal = get_empty_copy(upad);
+
+        // interpolate midplane
+        const std::size_t xp_reach = plane_axis == 1 ? center.left_reach() : 0;
+        const std::size_t yp_reach = plane_axis == 2 ? center.left_reach() : 0;
+        const std::size_t zp_reach = plane_axis == 3 ? center.left_reach() : 0;
+        Array um(upad.get_nvars(), 1, 1, 1);
+        for (std::size_t i = xp_reach; i < upad.get_nx() - xp_reach; i++) {
+            for (std::size_t j = yp_reach; j < upad.get_ny() - yp_reach; j++) {
+                for (std::size_t k = zp_reach; k < upad.get_nz() - zp_reach; k++) {
+                    stencil_sweep_3d(upad, um, center, plane_axis, i, j, k);
+                    for (std::size_t v = 0; v < upad.get_nvars(); v++) {
+                        umidplane(v, i, j, k) = um(v, 0, 0, 0);
+                    }
+                }
+            }
+        }
+
+        // interpolate midline
+        const std::size_t xc_reach = xnormal ? 0 : center.left_reach();
+        const std::size_t yc_reach = ynormal ? 0 : center.left_reach();
+        const std::size_t zc_reach = znormal ? 0 : center.left_reach();
+        for (std::size_t i = xc_reach; i < umidplane.get_nx() - xc_reach; i++) {
+            for (std::size_t j = yc_reach; j < umidplane.get_ny() - yc_reach; j++) {
+                for (std::size_t k = zc_reach; k < umidplane.get_nz() - zc_reach; k++) {
+                    stencil_sweep_3d(umidplane, um, center, line_axis, i, j, k);
+                    for (std::size_t v = 0; v < umidplane.get_nvars(); v++) {
+                        umidline(v, i, j, k) = um(v, 0, 0, 0);
+                    }
+                }
+            }
+        }
+
+        // interpolate left and right face nodes, converting to primitives
+        const std::size_t xlr_reach = xnormal ? left.left_reach() : xc_reach;
+        const std::size_t ylr_reach = ynormal ? left.left_reach() : yc_reach;
+        const std::size_t zlr_reach = znormal ? left.left_reach() : zc_reach;
+        Array u0(umidline.get_nvars(), 1, 1, 1), u1(umidline.get_nvars(), 1, 1, 1);
+        for (std::size_t i = xlr_reach; i < umidline.get_nx() - xlr_reach; i++) {
+            for (std::size_t j = ylr_reach; j < umidline.get_ny() - ylr_reach; j++) {
+                for (std::size_t k = zlr_reach; k < umidline.get_nz() - zlr_reach; k++) {
+                    stencil_sweep_3d(umidline, u0, left, normal_axis, i, j, k);
+                    stencil_sweep_3d(umidline, u1, right, normal_axis, i, j, k);
+
+                    set_primitives(wl, cons_to_prim(conservatives_at(u0, 0), hydroparams.gamma), i, j, k);
+                    set_primitives(wr, cons_to_prim(conservatives_at(u1, 0), hydroparams.gamma), i, j, k);
+                }
+            }
+        }
+
+        // compute nodal fluxes
+        const std::size_t istopf = xnormal ? flux.get_nx() : wl.get_nx() - xc_reach;
+        const std::size_t jstopf = ynormal ? flux.get_ny() : wl.get_ny() - yc_reach;
+        const std::size_t kstopf = znormal ? flux.get_nz() : wl.get_nz() - zc_reach;
+        for (std::size_t i = xc_reach; i < istopf; i++) {
+            for (std::size_t j = yc_reach; j < jstopf; j++) {
+                for (std::size_t k = zc_reach; k < kstopf; k++) {
+                    const std::size_t i1 = xnormal ? i + nghost : i;
+                    const std::size_t j1 = ynormal ? j + nghost : j;
+                    const std::size_t k1 = znormal ? k + nghost : k;
+                    const std::size_t i0 = xnormal ? i1 - 1 : i1;
+                    const std::size_t j0 = ynormal ? j1 - 1 : j1;
+                    const std::size_t k0 = znormal ? k1 - 1 : k1;
+                    Primitives lower = primitives_at(wr, i0, j0, k0);
+                    Primitives upper = primitives_at(wl, i1, j1, k1);
+                    const Conservatives flux_node = normal_riemann_solver(lower, upper, hydroparams, normal);
+                    set_conservatives(fnodal, flux_node, i, j, k);
+                }
+            }
+        }
+
+        // integrate nodal fluxes along the two transverse axes
+        const std::size_t reach = integral.left_reach();
+        const std::size_t xpad = plane_axis == 1 ? reach : 0;
+        const std::size_t ypad = plane_axis == 2 ? reach : 0;
+        const std::size_t zpad = plane_axis == 3 ? reach : 0;
+        Array fline(flux.get_nvars(), flux.get_nx() + 2 * xpad, flux.get_ny() + 2 * ypad, flux.get_nz() + 2 * zpad);
+        stencil_sweep_3d(fnodal, fline, integral, line_axis,
+                         xnormal ? 0 : nghost - xpad, ynormal ? 0 : nghost - ypad, znormal ? 0 : nghost - zpad);
+        stencil_sweep_3d(fline, flux, integral, plane_axis, xpad, ypad, zpad);
+    }
 }
 
 void update_polynomial_fluxes(
@@ -177,7 +285,9 @@ void update_polynomial_fluxes(
             update_2d_polynomial_face_fluxes(upad, g, Direction::y, scheme.p, bc.nghost, hydroparams);
             break;
         case 3:
-            throw std::invalid_argument("3D fluxes not yet implemented.");
+            update_3d_polynomial_face_fluxes(upad, f, Direction::x, scheme.p, bc.nghost, hydroparams);
+            update_3d_polynomial_face_fluxes(upad, g, Direction::y, scheme.p, bc.nghost, hydroparams);
+            update_3d_polynomial_face_fluxes(upad, h, Direction::z, scheme.p, bc.nghost, hydroparams);
             break;
         default:
             throw std::invalid_argument("ndim must be 1, 2, or 3.");
@@ -313,6 +423,81 @@ namespace {
             }
         }
     }
+
+    Primitives hancock_predictor_3d(const Primitives& w, const Primitives& sx, const Primitives& sy,
+                                   const Primitives& sz, Real gamma, Real hx, Real hy, Real hz) {
+        const Real div = sx.v1 / hx + sy.v2 / hy + sz.v3 / hz;
+        const auto advection = [&](Real dx, Real dy, Real dz) {
+            return w.v1 * dx / hx + w.v2 * dy / hy + w.v3 * dz / hz;
+        };
+        return {
+            -advection(sx.rho, sy.rho, sz.rho) - w.rho * div,
+            -advection(sx.v1, sy.v1, sz.v1) - sx.P / (w.rho * hx),
+            -advection(sx.v2, sy.v2, sz.v2) - sy.P / (w.rho * hy),
+            -advection(sx.v3, sy.v3, sz.v3) - sz.P / (w.rho * hz),
+            -advection(sx.P, sy.P, sz.P) - gamma * w.P * div
+        };
+    }
+
+    void update_3d_MUSCL_fluxes(const Array& upad, Array& f, Array& g, Array& h, SlopeLimiter limiter,
+                                std::size_t nghost, const HydroParams& hydroparams, Real hx, Real hy, Real hz, Real dt) {
+        if (nghost < 2) {throw std::invalid_argument("3D MUSCL fluxes need two ghost layers");}
+        Array w = get_empty_copy(upad);
+        cons_to_prim_array(upad, w, hydroparams.gamma);
+        Array sx = get_empty_copy(w), sy = get_empty_copy(w), sz = get_empty_copy(w);
+        for (std::size_t i = nghost - 1; i <= w.get_nx() - nghost; ++i) {
+            for (std::size_t j = nghost - 1; j <= w.get_ny() - nghost; ++j) {
+                for (std::size_t k = nghost - 1; k <= w.get_nz() - nghost; ++k) {
+                    for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                        const Real wc = w(v, i, j, k);
+                        sx(v, i, j, k) = compute_1d_MUSCL_slope(w(v, i-1, j, k), wc, w(v, i+1, j, k), limiter);
+                        sy(v, i, j, k) = compute_1d_MUSCL_slope(w(v, i, j-1, k), wc, w(v, i, j+1, k), limiter);
+                        sz(v, i, j, k) = compute_1d_MUSCL_slope(w(v, i, j, k-1), wc, w(v, i, j, k+1), limiter);
+                    }
+                }
+            }
+        }
+
+        if (dt > 0) {
+            const Real half_dt = dt / Real{2};
+            for (std::size_t i = nghost - 1; i <= w.get_nx() - nghost; ++i) {
+                for (std::size_t j = nghost - 1; j <= w.get_ny() - nghost; ++j) {
+                    for (std::size_t k = nghost - 1; k <= w.get_nz() - nghost; ++k) {
+                        const Primitives dwdt = hancock_predictor_3d(
+                            primitives_at(w, i, j, k), primitives_at(sx, i, j, k),
+                            primitives_at(sy, i, j, k), primitives_at(sz, i, j, k), hydroparams.gamma, hx, hy, hz
+                        );
+                        w(prim::rho, i, j, k) += half_dt * dwdt.rho;
+                        w(prim::vx,  i, j, k) += half_dt * dwdt.v1;
+                        w(prim::vy,  i, j, k) += half_dt * dwdt.v2;
+                        w(prim::vz,  i, j, k) += half_dt * dwdt.v3;
+                        w(prim::P,   i, j, k) += half_dt * dwdt.P;
+                    }
+                }
+            }
+        }
+
+        const auto update_faces = [&](Array& flux, const Array& slope, Direction normal) {
+            const auto face_state = [&](std::size_t i, std::size_t j, std::size_t k, Real offset) {
+                const auto value = [&](std::size_t v) {return w(v, i, j, k) + offset * slope(v, i, j, k);};
+                return Primitives{value(prim::rho), value(prim::vx), value(prim::vy), value(prim::vz), value(prim::P)};
+            };
+            for (std::size_t i = 0; i < flux.get_nx(); ++i) {
+                for (std::size_t j = 0; j < flux.get_ny(); ++j) {
+                    for (std::size_t k = 0; k < flux.get_nz(); ++k) {
+                        const std::size_t ii = i + nghost, jj = j + nghost, kk = k + nghost;
+                        const Primitives lower = face_state(ii - (normal == Direction::x), jj - (normal == Direction::y),
+                                                            kk - (normal == Direction::z), 0.5);
+                        const Primitives upper = face_state(ii, jj, kk, -0.5);
+                        set_conservatives(flux, normal_riemann_solver(lower, upper, hydroparams, normal), i, j, k);
+                    }
+                }
+            }
+        };
+        update_faces(f, sx, Direction::x);
+        update_faces(g, sy, Direction::y);
+        update_faces(h, sz, Direction::z);
+    }
 }
 
 void update_MUSCL_fluxes(
@@ -338,7 +523,8 @@ void update_MUSCL_fluxes(
                                   meshparams.hx(), meshparams.hy(), dt);
             break;
         case 3:
-            throw std::invalid_argument("3D fluxes not yet implemented.");
+            update_3d_MUSCL_fluxes(upad, f, g, h, scheme.MUSCL_limiter, bc.nghost, hydroparams,
+                                  meshparams.hx(), meshparams.hy(), meshparams.hz(), dt);
             break;
         default:
             throw std::invalid_argument("ndim must be 1, 2, or 3.");

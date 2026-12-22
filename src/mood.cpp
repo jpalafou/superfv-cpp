@@ -71,7 +71,7 @@ namespace {
             for (int dj = -1; dj <= 1; dj++) {
                 for (int dk = -1; dk <= 1; dk++) {
                     if (di == 0 && dj == 0 && dk == 0) continue;
-                    if (!include_corners && di != 0 && dj != 0 && dk != 0) continue;
+                    if (!include_corners && std::abs(di) + std::abs(dj) + std::abs(dk) > 1) continue;
                     dmp_max = std::max(dmp_max, u(x.v, x.i + di, x.j + dj, x.k + dk));
                     dmp_min = std::min(dmp_min, u(x.v, x.i + di, x.j + dj, x.k + dk));
                 }

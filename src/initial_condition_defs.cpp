@@ -30,10 +30,20 @@ Primitives sod_shock_tube_1d(const xyzCoord& x) {
     return {0.125, 0, 0, 0, 0.1};
 }
 
+Primitives sedov_3d(const xyzCoord& x) {
+    // The blast pressure assumes gamma = 1.4.
+    constexpr Real gamma = 1.4;
+    constexpr Real h = Real{1} / 64;
+    const bool inside = std::abs(x.x) < h && std::abs(x.y) < h && std::abs(x.z) < h;
+    const Real P = inside ? (gamma - 1) / (8 * h * h * h) : Real{1e-5};
+    return {1, 0, 0, 0, P};
+}
+
 InitialCondition get_initial_condition(std::string_view name) {
     if (name == "sinus") {return sinus_1d;}
     if (name == "square") {return square_1d;}
     if (name == "square_2d") {return square_2d;}
+    if (name == "sedov_3d") {return sedov_3d;}
     if (name == "sod") {return sod_shock_tube_1d;}
     throw std::invalid_argument("unknown initial condition: " + std::string(name));
 }
