@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 
+#include "boundary_condition_defs.hpp"
 #include "common.hpp"
 #include "hydro.hpp"
 #include "utils.hpp"
@@ -43,6 +44,7 @@ InitialCondition get_initial_condition(std::string_view name) {
     if (name == "sinus") {return sinus_1d;}
     if (name == "square") {return square_1d;}
     if (name == "square_2d") {return square_2d;}
+    if (name == "double_mach_reflection") {return [](const xyzCoord& x) {return double_mach_top(x, 0);};}
     if (name == "sedov_3d") {return sedov_3d;}
     if (name == "sod") {return sod_shock_tube_1d;}
     throw std::invalid_argument("unknown initial condition: " + std::string(name));

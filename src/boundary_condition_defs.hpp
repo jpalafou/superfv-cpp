@@ -14,4 +14,5 @@ using DirichletBC = Primitives (*)(const xyzCoord&, Real t);
 using PatchBC = void (*)(Array&, const BC_Context&);
 using BoundaryCondition = std::variant<BuiltinBC, DirichletBC, PatchBC>;
 
+Primitives double_mach_top(const xyzCoord& x, Real t);
 BoundaryCondition get_boundary_condition(std::string_view name);

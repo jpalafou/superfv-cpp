@@ -383,6 +383,10 @@ namespace {
         for (std::size_t i = nghost - 1; i <= upad.get_nx() - nghost; ++i) {
             for (std::size_t j = nghost - 1; j <= upad.get_ny() - nghost; ++j) {
                 for (std::size_t v = 0; v < w.get_nvars(); ++v) {
+                    if (limiter == SlopeLimiter::pp2d) {
+                        compute_PP2D_slopes(w, v, i, j, sx(v, i, j), sy(v, i, j));
+                        continue;
+                    }
                     sx(v, i, j) = compute_1d_MUSCL_slope(w(v, i - 1, j), w(v, i, j), w(v, i + 1, j), limiter);
                     sy(v, i, j) = compute_1d_MUSCL_slope(w(v, i, j - 1), w(v, i, j), w(v, i, j + 1), limiter);
                 }

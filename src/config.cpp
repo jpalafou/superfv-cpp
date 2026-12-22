@@ -86,6 +86,7 @@ namespace {
             if      (value == "none") {return SlopeLimiter::none;}
             else if (value == "minmod") {return SlopeLimiter::minmod;}
             else if (value == "moncen") {return SlopeLimiter::moncen;}
+            else if (value == "pp2d") {return SlopeLimiter::pp2d;}
             else {throw std::invalid_argument("unknown MUSCL limiter: " + value);}
         };
 
@@ -120,6 +121,9 @@ namespace {
             .overwrite=config.overwrite
         };
         const auto limiter = parse_MUSCL_limiter(config.MUSCL_limiter);
+        if (limiter == SlopeLimiter::pp2d && mesh.ndim() != 2) {
+            throw std::invalid_argument("pp2d requires a 2D mesh.");
+        }
         const bool hancock = integrator == Integrator::hancock;
         if (hancock && (config.p != 1 || config.nrev != 0)) {
             throw std::invalid_argument("muscl_hancock requires p=1 and nrev=0.");
