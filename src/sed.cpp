@@ -27,7 +27,6 @@ Real compute_alpha(
     Real dur = central_difference(uc0, ur2);
     Real dv = 0.5 * central_difference(dul, dur);
 
-    Real alpha = 0;
     if (std::abs(dv) > Real{0}) {
         Real vl = dul - duc;
         Real alphal = -(dv < 0 ? std::max(vl, Real{0}) : std::min(vl, Real{0})) / dv;
@@ -35,9 +34,10 @@ Real compute_alpha(
         Real vr = dur - duc;
         Real alphar = (dv > 0 ? std::max(vr, Real{0}) : std::min(vr, Real{0})) / dv;
 
-        alpha = std::min({alphal, alphar, Real{1}});
+        return std::min({alphal, alphar, Real{1}});
     }
-    return alpha;
+    if ((ul2 == uc0) && (ul1 == uc0) && (ur1 == uc0) && (ur2 == uc0)) {return 1.0;}
+    return 0.0;
 }
 
 namespace {
